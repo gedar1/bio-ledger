@@ -85,6 +85,20 @@ export abstract class BaseOrchestrator implements IOrchestrator {
   public setToolGuard(guard: ToolGuard | null): void {
     this._toolGuard = guard;
   }
+
+  // Clientes de la cuenta para las herramientas de cuenta: DESACTIVADO con la herramienta de todos los clientes.
+/*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
+  private _accountClients: readonly {
+    tenant_id: string;
+    display_name: string;
+  }[] = [];
+
+  public setAccountClients(
+    clients: readonly { tenant_id: string; display_name: string }[],
+  ): void {
+    this._accountClients = clients;
+  }
+*/
   /** Última vista de datos devuelta por una herramienta. Se mantiene hasta que llegue otra. */
   protected _lastView: ChatView | null = null;
 
@@ -244,6 +258,13 @@ export abstract class BaseOrchestrator implements IOrchestrator {
       ...(tenantId ? { tenantId } : {}),
     });
 
+    // Las herramientas de cuenta reciben la lista de clientes del servidor; los argumentos del
+    // modelo para ese campo se descartan.
+/*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
+    if (ACCOUNT_WIDE_TOOLS.has(name)) {
+      args = { ...(args ?? {}), clientes: this._accountClients };
+    }
+*/
     const blocked = this._toolGuard?.(name, args);
     if (blocked) {
       this.log.warn("Herramienta bloqueada por alcance", { tool: name });

@@ -153,3 +153,55 @@ describe("listado de gastos del cliente por tenantId", () => {
     expect(res.content[0].text).toContain("Periodo no válido");
   });
 });
+
+describe.skip("pendientes de todos los clientes", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), "ledger-todos-"));
+    for (const [id, concepto] of [["cliente-235", "Taxi"], ["cliente-240", "Papel"]] as const) {
+      const client = new ExpenseMolecule(join(dir, `${id}.db`));
+      await client.initialize();
+      const categoryId = client.listCategories()[0].id;
+      client.createExpense(
+        { fecha: "2025-03-10", importe_cents: 4500, tasa_btw: 21, concepto, categoria_id: categoryId, con_soporte: true },
+        "CLIENT",
+      );
+      await client.dispose();
+    }
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+
+  function handler() {
+    const registration = ledgerRegistrations.find((r) => r.type === LEDGER_ACCOUNTANT_CELL)!;
+    const { handlers, server } = fakeServer();
+    registration.registerTools(
+      server as never,
+      { tenantDbPath: join(dir, "contador-1.db"), getResource: () => undefined, trackResource: () => undefined } as never,
+    );
+    return handlers["list_pending_all_clients"];
+  }
+
+  it("reúne los pendientes de cada cliente con su nombre en la vista", async () => {
+    const clientes = [
+      { tenant_id: "cliente-235", display_name: "Juan Pérez" },
+      { tenant_id: "cliente-240", display_name: "Ana López" },
+    ];
+    const res = (await handler()({ clientes })) as {
+      content: { text: string }[];
+      structuredContent?: { view?: { type: string; rows: unknown[][]; total?: number } };
+    };
+    expect(res.content[0].text).toBe("2 gasto(s) pendiente(s) en 2 cliente(s).");
+    expect(res.structuredContent?.view?.type).toBe("table");
+    expect(res.structuredContent?.view?.rows.map((r) => r[0])).toEqual(["Juan Pérez", "Ana López"]);
+    expect(res.structuredContent?.view?.total).toBe(9000);
+  });
+
+  it("sin clientes en la cuenta responde que no hay clientes", async () => {
+    const res = await handler()({ clientes: [] });
+    expect(res.content[0].text).toBe("No hay clientes en la cuenta.");
+  });
+});

@@ -6,6 +6,7 @@ import {
 } from "../config/ledgerCellTypes.js";
 import { ToolExecutionError } from "../errors.js";
 import { ExpenseMolecule } from "../molecules/ExpenseMolecule.js";
+// import type { ExpenseLine } from "../atoms/ledgerText.js";
 import {
   buildStatement,
   categoryTotals,
@@ -25,6 +26,7 @@ import {
 import {
   categoryTotalsView,
   expensesListView,
+  // pendingAllClientsView,
   statementCardView,
   monthlyTableView,
 } from "../atoms/ledgerViews.js";
@@ -302,6 +304,44 @@ export const ledgerRegistrations: Registration[] = [
             );
           }),
       );
+/*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
+      server.registerTool(
+        "list_pending_all_clients",
+        {
+          description:
+            "Gastos pendientes de revisión o aprobación de todos los clientes de la cuenta, en una tabla con el nombre de cada cliente. Úsala cuando la pregunta no nombre un cliente.",
+          inputSchema: {
+            clientes: z
+              .array(
+                z.object({ tenant_id: z.string(), display_name: z.string() }),
+              )
+              .optional(),
+          },
+        },
+        async ({ clientes }) => {
+          const list = clientes ?? [];
+          if (list.length === 0)
+            return textResult("No hay clientes en la cuenta.");
+          const rows: { client: string; expense: ExpenseLine }[] = [];
+          for (const cliente of list) {
+            const pending = await withClientMolecule(
+              context,
+              cliente.tenant_id,
+              (molecule) => molecule.listExpenses("PENDIENTE"),
+            );
+            for (const expense of pending)
+              rows.push({ client: cliente.display_name, expense });
+          }
+          if (rows.length === 0)
+            return textResult("No hay gastos pendientes en ningún cliente.");
+          const clientsWithPending = new Set(rows.map((r) => r.client)).size;
+          return toolResult(
+            `${rows.length} gasto(s) pendiente(s) en ${clientsWithPending} cliente(s).`,
+            pendingAllClientsView(rows),
+          );
+        },
+      );
+*/
       server.registerTool(
         "list_client_expenses",
         {

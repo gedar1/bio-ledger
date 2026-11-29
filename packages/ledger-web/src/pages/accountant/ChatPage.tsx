@@ -14,7 +14,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   return (
     <div className="flex flex-col gap-6">
       <h2 className="font-serif text-3xl">{t("nav.chat")}</h2>
-      <div className="grid gap-6 lg:h-[70vh] lg:grid-cols-2">
+      <div className="grid gap-6 lg:h-[50vh] lg:grid-cols-2">
         <ChatPanel token={token} onView={setView} endpoint="accountant/chat" />
         <ViewPanel view={view} />
       </div>
