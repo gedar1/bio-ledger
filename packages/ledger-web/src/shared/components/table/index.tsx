@@ -28,6 +28,28 @@ interface TableProps {
  * Tabla de datos. Si sus datos admiten gráfico, ofrece un selector para verlos como
  * barras, línea o circular. El gráfico se dibuja en el front con los mismos datos.
  */
+/** Columnas de fecha o mes: nunca se parten en dos líneas. */
+const NOWRAP_KEYS = new Set(["date", "month"]);
+
+/**
+ * Clases de una celda según su columna. Fechas, importes y conteos no se parten. Si la última
+ * columna es un importe, queda fija al borde derecho para que el total se vea al desplazar.
+ */
+const cellClass = (
+  column: { key: string; format: ValueFormat },
+  index: number,
+  count: number,
+): string => {
+  const numeric = column.format === "cents" || column.format === "count";
+  const nowrap = numeric || NOWRAP_KEYS.has(column.key);
+  const sticky = index === count - 1 && column.format === "cents";
+  return [
+    "py-2 pr-4",
+    nowrap ? "whitespace-nowrap" : "whitespace-normal",
+    sticky ? "sticky right-0 bg-canvas" : "",
+  ].join(" ");
+};
+
 const Table = ({
   titleKey,
   params,
@@ -58,7 +80,14 @@ const Table = ({
       className="flex flex-col h-fit gap-3 rounded-lg border border-hairline-soft p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-serif text-xl">{title}</h3>
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h3 className="font-serif text-xl">{title}</h3>
+          {total !== undefined && totalIndex >= 0 && (
+            <span className="text-sm font-medium">
+              {t("chat.viewTotal")}: {formatValue(total, "cents", locale)}
+            </span>
+          )}
+        </div>
         {kinds.length > 0 && (
           <div role="group" aria-label={title} className="flex gap-1 text-xs">
             {["table" as const, ...kinds].map((option) => (
@@ -93,8 +122,11 @@ const Table = ({
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-hairline-strong">
-                {columns.map((column) => (
-                  <th key={column.key} className="py-2 pr-4 font-medium">
+                {columns.map((column, index) => (
+                  <th
+                    key={column.key}
+                    className={`font-medium ${cellClass(column, index, columns.length)}`}
+                  >
                     {t(COLUMN_LABEL[column.key] ?? column.key)}
                   </th>
                 ))}
@@ -111,7 +143,10 @@ const Table = ({
                         ? ICON_STATE[String(cell)]
                         : undefined;
                     return (
-                      <td key={cellIndex} className="py-2 pr-4">
+                      <td
+                        key={cellIndex}
+                        className={cellClass(column, cellIndex, columns.length)}
+                      >
                         {icon ? (
                           <img
                             src={icon}
@@ -132,7 +167,10 @@ const Table = ({
               <tfoot>
                 <tr className="font-medium">
                   {columns.map((column, index) => (
-                    <td key={column.key} className="py-2 pr-4">
+                    <td
+                      key={column.key}
+                      className={cellClass(column, index, columns.length)}
+                    >
                       {index === 0 ? t("chat.viewTotal") : formatTotal(index)}
                     </td>
                   ))}

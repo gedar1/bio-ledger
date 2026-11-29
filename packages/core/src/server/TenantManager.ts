@@ -317,11 +317,13 @@ export class TenantManager {
       const beforeSize = tenant.cortex.getHistory().length;
       tenant.cortex.setToolGuard(options.toolGuard ?? null);
       tenant.cortex.setExtractorContext({ clientes: options.clientes ?? [] });
+      // tenant.cortex.setAccountClients(options.clientes ?? []);
       try {
         await tenant.cortex.chat(message);
       } finally {
         tenant.cortex.setToolGuard(null);
         tenant.cortex.setExtractorContext(SIN_CONTEXTO);
+      // tenant.cortex.setAccountClients([]);
       }
       const messages = tenant.cortex.getHistory();
       const assistantMsg = messages

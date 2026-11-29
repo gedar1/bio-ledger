@@ -206,6 +206,25 @@ export const ledgerAccountantProfile: ProfileConfig = {
       respond: "tool",
       done: "Estos son los gastos pendientes del cliente.",
     },
+/*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
+    {
+      id: "pendientes-generales",
+      description:
+        "Gastos pendientes de revisión o aprobación de todos los clientes del contador",
+      requires: [],
+      setup: [],
+      steps: [
+        {
+          cell: LEDGER_ACCOUNTANT_CELL,
+          tool: "list_pending_all_clients",
+          args: {},
+        },
+      ],
+      respond: "tool",
+      view: "table",
+      done: "Estos son los gastos pendientes de todos tus clientes.",
+    },
+*/
     {
       id: "gastos-de-cliente",
       description:
