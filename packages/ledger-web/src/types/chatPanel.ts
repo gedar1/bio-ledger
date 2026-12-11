@@ -1,11 +1,35 @@
+export interface AccountantExpenseAction {
+  version: 1;
+  kind: "expense_registration";
+  status: "client_required" | "form_ready";
+  suggested_client?: {
+    tenant_id: string;
+    display_name: string;
+  };
+  extracted: {
+    importe_cents?: number;
+    fecha?: string;
+    tasa_btw?: 0 | 9 | 21;
+    confidence: {
+      amount?: number;
+      date?: number;
+      vat?: number;
+    };
+  };
+}
+
 export interface ChatPanelProps {
   /** Token del cliente; cada mensaje se envía con su Authorization. */
   token: string;
-  /** Recibe la vista de datos cuando la respuesta la trae. */
-  onView?: (view: ChatView) => void;
-  /** Ruta del backend a la que se envían los mensajes. Por defecto "chat" (chat del cliente). */
+  /** Recibe o limpia la vista de datos cuando la respuesta la trae. */
+  onView?: (view: ChatView | null) => void;
+  /** Recibe o limpia una acción estructurada del backend. */
+  onAction?: (action: AccountantExpenseAction | null) => void;
+  /** Mensaje externo que se agrega al historial como respuesta del asistente. */
+  assistantNotice?: string | null;
+  /** Ruta de la API a la que se envían los mensajes. Por defecto "chat". */
   endpoint?: string;
-  /** Campos extra que viajan con cada mensaje, por ejemplo el tenantId del cliente en el chat del contador. */
+  /** Campos extra que viajan con cada mensaje. */
   extraBody?: Record<string, unknown>;
 }
 

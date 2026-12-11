@@ -52,6 +52,7 @@ const resources = {
         category: "Categorie",
         support: "Bewijs aanwezig",
         save: "Opslaan",
+        saving: "Opslaan…",
         empty: "Nog geen uitgaven.",
         status: {
           PENDIENTE: "In behandeling",
@@ -118,6 +119,8 @@ const resources = {
         placeholder: "Typ je vraag…",
         send: "Verstuur",
         errorSend: "Het bericht is niet verzonden. Probeer het opnieuw.",
+        expenseSaved:
+          "Uitgave opgeslagen voor {{client}} voor €{{amount}}. Staat: in behandeling.",
         viewTotal: "Totaal",
         viewCategoryTitle: "Uitgaven per categorie, {{period}}",
         viewExpensesTotalTitle: "Uitgaven Totaal",
@@ -191,6 +194,7 @@ const resources = {
         category: "Categoría",
         support: "Tiene soporte",
         save: "Guardar",
+        saving: "Guardando…",
         empty: "Aún no hay gastos.",
         status: {
           PENDIENTE: "Pendiente",
@@ -257,6 +261,8 @@ const resources = {
         placeholder: "Escribe tu pregunta…",
         send: "Enviar",
         errorSend: "No se pudo enviar tu mensaje. Inténtalo de nuevo.",
+        expenseSaved:
+          "Gasto guardado para {{client}} por {{amount}} €. Quedó pendiente de revisión.",
         viewTotal: "Total",
         viewCategoryTitle: "Gasto por categoría, {{period}}",
         viewExpensesTotalTitle: "Gastos totales",
@@ -330,6 +336,7 @@ const resources = {
         category: "Category",
         support: "Has receipt",
         save: "Save",
+        saving: "Saving…",
         empty: "No expenses yet.",
         status: {
           PENDIENTE: "Pending",
@@ -396,6 +403,8 @@ const resources = {
         placeholder: "Type your question…",
         send: "Send",
         errorSend: "Your message could not be sent. Try again.",
+        expenseSaved:
+          "Expense saved for {{client}} for €{{amount}}. It is pending review.",
         viewTotal: "Total",
         viewCategoryTitle: "Spending by category, {{period}}",
         viewExpensesTotalTitle: "Total expenses",
