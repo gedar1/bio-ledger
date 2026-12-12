@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { getDefaultProfile } from "../../config/profileRegistry.js";
 import { HealthServer } from "../HealthServer.js";
 import type { TenantManager } from "../TenantManager.js";
@@ -15,10 +16,26 @@ import {
   clientsContextText,
   tenantScopeGuard,
 } from "../../atoms/accountantScope.js";
+import { hasExpenseRegistrationIntent } from "../../atoms/expenseExtraction.js";
+import { buildAccountantExpenseAction } from "../../atoms/accountantExpenseAction.js";
+import { extractExpenseDraft } from "../../system/expenseExtraction.js";
 import {
   getDeploymentMode,
   getSingleTenantId,
 } from "../../config/deploymentMode.js";
+
+const ExpenseDraftInputSchema = z.object({
+  message: z.string().trim().min(1),
+  categories: z
+    .array(
+      z.object({
+        id: z.number().int().positive(),
+        nombre: z.string().min(1).max(200),
+      }),
+    )
+    .max(100)
+    .default([]),
+});
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -183,6 +200,18 @@ export function setupDashboardRoutes(
     const clients = tenantAuthService.clientsOwnedBy(claims.account_id);
     const sessionId = `contador-${claims.account_id}`;
     try {
+      const input = ExpenseDraftInputSchema.safeParse({
+        message: body.message,
+        categories: body.categories ?? [],
+      });
+      const categories = input.success ? input.data.categories : [];
+      const action = hasExpenseRegistrationIntent(body.message)
+        ? buildAccountantExpenseAction(
+            body.message,
+            clients,
+            await extractExpenseDraft(body.message, categories),
+          )
+        : null;
       const result = await tenantManager.chatWithView(
         sessionId,
         body.message,
@@ -191,12 +220,60 @@ export function setupDashboardRoutes(
           toolGuard: tenantScopeGuard(clients.map((c) => c.tenant_id)),
           turnContext: clientsContextText(clients),
           clientes: clients,
+          ...(action
+            ? {
+                responseOverride:
+                  "He preparado el registro del gasto. Revisa los datos y confirma el formulario.",
+              }
+            : {}),
         },
       );
-      return { response: result.text, view: result.view };
+      return {
+        response: result.text,
+        view: action ? null : result.view,
+        ...(action ? { action } : {}),
+      };
     } catch (error: any) {
       return { error: error.message };
     }
+  });
+
+  health.registerData("accountant/expense-draft", async (body?: any) => {
+    const header = body?._authHeader;
+    if (
+      !tenantAuthService ||
+      typeof header !== "string" ||
+      !header.startsWith("Bearer ")
+    ) {
+      return {
+        error: "Token de contador no válido",
+        code: "AUTH_INVALID_TOKEN",
+      };
+    }
+    const claims = AccountantAuthService.verifyToken(header.slice(7));
+    if (!claims) {
+      return {
+        error: "Token de contador no válido",
+        code: "AUTH_INVALID_TOKEN",
+      };
+    }
+    if (typeof body?.message !== "string" || !body.message.trim()) {
+      return { action: null };
+    }
+    const clients = tenantAuthService.clientsOwnedBy(claims.account_id);
+    const input = ExpenseDraftInputSchema.safeParse({
+      message: body.message,
+      categories: body.categories ?? [],
+    });
+    const categories = input.success ? input.data.categories : [];
+    const action = hasExpenseRegistrationIntent(body.message)
+      ? buildAccountantExpenseAction(
+          body.message,
+          clients,
+          await extractExpenseDraft(body.message, categories),
+        )
+      : null;
+    return { action };
   });
 
   health.registerData("tenant-profile", async (body?: any) => {

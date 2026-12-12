@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import logo from "./assets/images/logo_ledger_2.png";
 import { useTranslation } from "react-i18next";
 import {
   Navigate,
@@ -56,7 +57,7 @@ function Shell({
       <header className="border-b border-hairline-soft">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-8">
-            <span className="font-serif text-xl">{t("app.name")}</span>
+            <img src={logo} alt="Bio Ledger" />
             <nav className="flex gap-6">
               {session.role === "accountant" ? (
                 <>

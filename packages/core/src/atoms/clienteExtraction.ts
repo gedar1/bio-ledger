@@ -17,6 +17,12 @@ export interface ClienteRef {
 
 /** Palabras de un nombre demasiado cortas para usarlas solas (evita "de", "la"…). */
 const MIN_PARTIAL_LENGTH = 3;
+const GENERIC_CLIENT_WORDS = new Set([
+  "cliente",
+  "client",
+  "customer",
+  "klant",
+]);
 
 const normalize = (text: string): string =>
   text
@@ -59,7 +65,9 @@ export function extractCliente(
       .split(" ")
       .some(
         (palabra) =>
-          palabra.length >= MIN_PARTIAL_LENGTH && containsWord(t, palabra),
+          palabra.length >= MIN_PARTIAL_LENGTH &&
+          !GENERIC_CLIENT_WORDS.has(palabra) &&
+          containsWord(t, palabra),
       ),
   );
   return porPalabra.length === 1 ? porPalabra[0].tenant_id : null;

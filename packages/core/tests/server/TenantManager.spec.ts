@@ -76,6 +76,29 @@ describe("TenantManager platform wiring", () => {
     await Promise.all([first, second]);
     expect(entered).toEqual(["first", "second"]);
   });
+
+  it("records a preclassified response without entering the Cortex chat flow", async () => {
+    vi.spyOn(UnifiedCortex.prototype, "init").mockResolvedValue(undefined);
+    const manager = new TenantManager({ maxTenants: 2 });
+    const tenant = await manager.getTenant("tenant-a", "dev");
+    const chat = vi.spyOn(tenant.cortex, "chat");
+
+    const result = await manager.chatWithView(
+      "tenant-a",
+      "Quiero registrar un gasto",
+      "dev",
+      { responseOverride: "Revisa el formulario." },
+    );
+
+    expect(chat).not.toHaveBeenCalled();
+    expect(result.text).toBe("Revisa el formulario.");
+    expect(
+      tenant.cortex
+        .getHistory()
+        .slice(-2)
+        .map((entry) => entry.content),
+    ).toEqual(["Quiero registrar un gasto", "Revisa el formulario."]);
+  });
 });
 
 describe("SettingsManager tenant configuration", () => {

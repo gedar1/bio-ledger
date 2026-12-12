@@ -83,6 +83,8 @@ export interface ChatTurnOptions {
   turnContext?: string;
   /** Clientes de la cuenta para los extractores de cadenas (cliente, por nombre o ID). */
   clientes?: readonly ClienteRef[];
+  /** Respuesta de UI que evita queryReflex y el LLM para una acción ya clasificada. */
+  responseOverride?: string;
 }
 
 export interface TenantInfo {
@@ -319,11 +321,24 @@ export class TenantManager {
       tenant.cortex.setExtractorContext({ clientes: options.clientes ?? [] });
       // tenant.cortex.setAccountClients(options.clientes ?? []);
       try {
-        await tenant.cortex.chat(message);
+        if (options.responseOverride) {
+          tenant.cortex.addHistoryMessage(tenant.cortex.getSessionId(), {
+            role: "user",
+            content: message,
+            timestamp: Date.now(),
+          });
+          tenant.cortex.addHistoryMessage(tenant.cortex.getSessionId(), {
+            role: "assistant",
+            content: options.responseOverride,
+            timestamp: Date.now(),
+          });
+        } else {
+          await tenant.cortex.chat(message);
+        }
       } finally {
         tenant.cortex.setToolGuard(null);
         tenant.cortex.setExtractorContext(SIN_CONTEXTO);
-      // tenant.cortex.setAccountClients([]);
+        // tenant.cortex.setAccountClients([]);
       }
       const messages = tenant.cortex.getHistory();
       const assistantMsg = messages
