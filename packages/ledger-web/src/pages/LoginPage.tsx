@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import logo from "../assets/images/logo_ledger_2.png";
 import { apiPost, ApiRequestError } from "../api";
 import { saveSession, type Session, type Tab } from "@/shared";
 import type {
@@ -108,7 +109,9 @@ export function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <h1 className="mb-8 font-serif text-4xl">{t("app.name")}</h1>
+      <div className="w-full pb-2">
+        <img className="w-48" src={logo} alt="Bio Ledger" />
+      </div>
 
       {pendingClient ? (
         <form

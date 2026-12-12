@@ -1,4 +1,5 @@
 import type { BtwRate } from "./expenseRules.js";
+import type { ClienteRef } from "./clienteExtraction.js";
 
 export interface ExpenseTextHints {
   readonly intent: boolean;
@@ -7,14 +8,22 @@ export interface ExpenseTextHints {
   readonly vatCandidates: readonly BtwRate[];
 }
 
+export interface ExpenseCategoryOption {
+  readonly id: number;
+  readonly nombre: string;
+}
+
 export interface ExtractedExpenseDraft {
   readonly importe_cents?: number;
   readonly fecha?: string;
   readonly tasa_btw?: BtwRate;
+  readonly categoria_id?: number;
+  readonly concepto?: string;
   readonly confidence: Readonly<{
     amount?: number;
     date?: number;
     vat?: number;
+    category?: number;
   }>;
 }
 
@@ -53,6 +62,51 @@ function normalize(text: string): string {
 
 function unique(values: readonly string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Conserva el fragmento descriptivo que el usuario escribió para el concepto. Se eliminan
+ * únicamente los valores ya interpretados, nunca se le pide a Jev que invente el texto.
+ */
+export function extractExpenseConcept(
+  text: string,
+  clientes: readonly ClienteRef[] = [],
+): string | null {
+  let value = text;
+  const remove = (candidate: string): void => {
+    if (!candidate) return;
+    value = value.replace(new RegExp(escapeRegExp(candidate), "gi"), " ");
+  };
+
+  for (const client of clientes) {
+    remove(client.display_name);
+    remove(client.tenant_id);
+  }
+  for (const candidate of extractMoneyCandidates(text)) remove(candidate);
+  for (const candidate of extractDateCandidates(text)) remove(candidate);
+  value = value.replace(
+    /\b(?:con\s+)?(?:iva|btw|vat)\s*(?:del|de|al)?\s*(?:0|9|21)\s*%|\b(?:0|9|21)\s*%\s*(?:iva|btw|vat)\b/gi,
+    " ",
+  );
+  value = value.replace(
+    /\b(?:quiero|necesito|puedes|por favor)?\s*(?:registrar|registra|registro|crear|crea|agregar|agrega|anadir|añadir|apuntar|apunta|contabilizar|contabiliza|dar de alta)\s+(?:un|una)?\s*(?:gasto|factura|recibo)\b/gi,
+    " ",
+  );
+
+  value = value.replace(/\s+/g, " ").trim();
+  let previous = "";
+  while (value !== previous) {
+    previous = value;
+    value = value
+      .replace(/^(?:(?:para|por|de|del|fue|con|el|la|y)\b[\s,.;:]*)+/i, "")
+      .trim();
+  }
+  value = value.replace(/^[\s,.;:!?-]+|[\s,.;:!?-]+$/g, "").trim();
+  return value.length > 0 && value.length <= 200 ? value : null;
 }
 
 /** Detecta la intención, sin afirmar que el gasto deba crearse. */
@@ -98,10 +152,10 @@ export function parseMoneyCandidate(candidate: string): number | null {
     const grouping = decimal === "," ? /\./g : /,/g;
     normalized = value.replace(grouping, "").replace(decimal, ".");
   } else if (comma >= 0) {
-    normalized = value.replace(/\./g, "").replace(",", ".");
+    normalized = value.replaceAll(".", "").replace(",", ".");
   } else if (dot >= 0) {
     const decimals = value.length - dot - 1;
-    normalized = decimals === 3 ? value.replace(/\./g, "") : value;
+    normalized = decimals === 3 ? value.replaceAll(".", "") : value;
   } else {
     normalized = value;
   }

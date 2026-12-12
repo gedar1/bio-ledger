@@ -10,10 +10,13 @@ export interface AccountantExpenseAction {
     importe_cents?: number;
     fecha?: string;
     tasa_btw?: 0 | 9 | 21;
+    categoria_id?: number;
+    concepto?: string;
     confidence: {
       amount?: number;
       date?: number;
       vat?: number;
+      category?: number;
     };
   };
 }
@@ -27,6 +30,14 @@ export interface ChatPanelProps {
   onAction?: (action: AccountantExpenseAction | null) => void;
   /** Mensaje externo que se agrega al historial como respuesta del asistente. */
   assistantNotice?: string | null;
+  /** Endpoint opcional para extraer un borrador mientras el usuario escribe. */
+  draftEndpoint?: string;
+  /** Recibe el borrador semántico actual sin ejecutar ninguna acción. */
+  onDraft?: (action: AccountantExpenseAction | null) => void;
+  /** Incremento que limpia el texto pendiente del input. */
+  clearInputSignal?: number;
+  /** Datos autenticados adicionales para la extracción del borrador. */
+  draftBody?: Record<string, unknown>;
   /** Ruta de la API a la que se envían los mensajes. Por defecto "chat". */
   endpoint?: string;
   /** Campos extra que viajan con cada mensaje. */

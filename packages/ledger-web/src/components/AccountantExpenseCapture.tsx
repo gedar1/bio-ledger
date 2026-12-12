@@ -23,6 +23,12 @@ function formFromAction(action: AccountantExpenseAction): ExpenseForm {
     ...(action.extracted.tasa_btw === undefined
       ? {}
       : { tasa_btw: action.extracted.tasa_btw }),
+    ...(action.extracted.categoria_id === undefined
+      ? {}
+      : { categoria_id: action.extracted.categoria_id }),
+    ...(action.extracted.concepto === undefined
+      ? {}
+      : { concepto: action.extracted.concepto }),
   };
 }
 
@@ -31,11 +37,13 @@ export function AccountantExpenseCapture({
   action,
   clients,
   onCreated,
+  onCategoriesLoaded,
 }: Readonly<{
   token: string;
   action: AccountantExpenseAction;
   clients: readonly ClientRow[];
   onCreated: (message: string) => void;
+  onCategoriesLoaded: (categories: readonly Category[]) => void;
 }>) {
   const { t } = useTranslation();
   const [selectedClient, setSelectedClient] = useState(
@@ -45,19 +53,22 @@ export function AccountantExpenseCapture({
   const [form, setForm] = useState<ExpenseForm>(() => formFromAction(action));
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const field =
     "h-10 rounded-lg border border-hairline-strong px-3 text-ink focus:border-2 focus:border-primary focus:outline-none";
 
   useEffect(() => {
+    if (dirty) return;
     setSelectedClient(action.suggested_client?.tenant_id ?? "");
     setForm(formFromAction(action));
     setSubmitting(false);
     setError(null);
-  }, [action]);
+  }, [action, dirty]);
 
   useEffect(() => {
     if (!selectedClient) {
       setCategories([]);
+      onCategoriesLoaded([]);
       return;
     }
     let cancelled = false;
@@ -67,7 +78,10 @@ export function AccountantExpenseCapture({
       token,
     )
       .then((data) => {
-        if (!cancelled) setCategories(data.categories);
+        if (!cancelled) {
+          setCategories(data.categories);
+          onCategoriesLoaded(data.categories);
+        }
       })
       .catch(() => {
         if (!cancelled) setError(t("errors.generic"));
@@ -75,7 +89,7 @@ export function AccountantExpenseCapture({
     return () => {
       cancelled = true;
     };
-  }, [selectedClient, token, t]);
+  }, [selectedClient, token, t, onCategoriesLoaded]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -132,7 +146,10 @@ export function AccountantExpenseCapture({
           <select
             required
             value={selectedClient}
-            onChange={(event) => setSelectedClient(event.target.value)}
+            onChange={(event) => {
+              setDirty(true);
+              setSelectedClient(event.target.value);
+            }}
             className={field}
           >
             <option value="" />
@@ -149,9 +166,10 @@ export function AccountantExpenseCapture({
             type="date"
             required
             value={form.fecha}
-            onChange={(event) =>
-              setForm({ ...form, fecha: event.target.value })
-            }
+            onChange={(event) => {
+              setDirty(true);
+              setForm({ ...form, fecha: event.target.value });
+            }}
             className={field}
           />
         </label>
@@ -161,9 +179,10 @@ export function AccountantExpenseCapture({
             required
             inputMode="decimal"
             value={form.amount}
-            onChange={(event) =>
-              setForm({ ...form, amount: event.target.value })
-            }
+            onChange={(event) => {
+              setDirty(true);
+              setForm({ ...form, amount: event.target.value });
+            }}
             className={field}
           />
         </label>
@@ -171,12 +190,13 @@ export function AccountantExpenseCapture({
           {t("expenses.vat")}
           <select
             value={form.tasa_btw}
-            onChange={(event) =>
+            onChange={(event) => {
+              setDirty(true);
               setForm({
                 ...form,
                 tasa_btw: Number(event.target.value) as ExpenseForm["tasa_btw"],
-              })
-            }
+              });
+            }}
             className={field}
           >
             {VAT_RATES.map((rate) => (
@@ -191,13 +211,14 @@ export function AccountantExpenseCapture({
           <select
             required
             value={form.categoria_id}
-            onChange={(event) =>
+            onChange={(event) => {
+              setDirty(true);
               setForm({
                 ...form,
                 categoria_id:
                   event.target.value === "" ? "" : Number(event.target.value),
-              })
-            }
+              });
+            }}
             className={field}
           >
             <option value="" />
@@ -213,9 +234,10 @@ export function AccountantExpenseCapture({
           <input
             required
             value={form.concepto}
-            onChange={(event) =>
-              setForm({ ...form, concepto: event.target.value })
-            }
+            onChange={(event) => {
+              setDirty(true);
+              setForm({ ...form, concepto: event.target.value });
+            }}
             className={field}
           />
         </label>
@@ -223,9 +245,10 @@ export function AccountantExpenseCapture({
           <input
             type="checkbox"
             checked={form.con_soporte}
-            onChange={(event) =>
-              setForm({ ...form, con_soporte: event.target.checked })
-            }
+            onChange={(event) => {
+              setDirty(true);
+              setForm({ ...form, con_soporte: event.target.checked });
+            }}
           />
           {t("expenses.support")}
         </label>

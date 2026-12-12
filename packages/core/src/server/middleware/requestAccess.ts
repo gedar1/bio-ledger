@@ -119,6 +119,7 @@ export function resolvePlatformAccess(
  */
 const ACCOUNTANT_ENDPOINTS: ReadonlySet<string> = new Set([
   "accountant/chat",
+  "accountant/expense-draft",
   "accountant/tenants",
   "accountant/tenants/reset-password",
   "ledger/accountant/expenses/list",

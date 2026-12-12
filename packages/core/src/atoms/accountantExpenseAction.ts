@@ -1,5 +1,6 @@
 import { extractCliente, type ClienteRef } from "./clienteExtraction.js";
 import {
+  extractExpenseConcept,
   hasExpenseRegistrationIntent,
   type ExtractedExpenseDraft,
 } from "./expenseExtraction.js";
@@ -23,11 +24,14 @@ export function buildAccountantExpenseAction(
   const suggestedClient = clientes.find(
     (client) => client.tenant_id === tenantId,
   );
+  const concepto =
+    extracted.concepto ?? extractExpenseConcept(message, clientes);
+  const enriched = concepto ? { ...extracted, concepto } : extracted;
   return {
     version: 1,
     kind: "expense_registration",
     status: suggestedClient ? "form_ready" : "client_required",
     ...(suggestedClient ? { suggested_client: suggestedClient } : {}),
-    extracted,
+    extracted: enriched,
   };
 }

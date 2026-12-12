@@ -4,6 +4,7 @@ import {
   extractExpenseTextHints,
   parseMoneyCandidate,
   resolveDateCandidate,
+  type ExpenseCategoryOption,
   type ExpenseTextHints,
   type ExtractedExpenseDraft,
 } from "../atoms/expenseExtraction.js";
@@ -73,10 +74,16 @@ function fallback(hints: ExpenseTextHints): ExtractedExpenseDraft {
  */
 export async function extractExpenseDraft(
   message: string,
+  categories: readonly ExpenseCategoryOption[] = [],
 ): Promise<ExtractedExpenseDraft> {
   const hints = extractExpenseTextHints(message);
   const jev = getClient();
-  if (!jev || (!hints.moneyCandidates.length && !hints.dateCandidates.length)) {
+  if (
+    !jev ||
+    (!hints.moneyCandidates.length &&
+      !hints.dateCandidates.length &&
+      !categories.length)
+  ) {
     return fallback(hints);
   }
 
@@ -109,6 +116,18 @@ export async function extractExpenseDraft(
       ),
     );
   }
+  if (categories.length) {
+    questions.category = choice(
+      "¿Qué categoría existente corresponde mejor al gasto descrito en el mensaje? Elige unspecified si no hay suficiente información.",
+      {
+        ...Object.fromEntries(
+          categories.map((category) => [String(category.id), category.nombre]),
+        ),
+        [UNSPECIFIED]:
+          "El mensaje no permite seleccionar una categoría con seguridad",
+      },
+    );
+  }
 
   try {
     const response = await jev.systemOne({ state: message, questions });
@@ -116,6 +135,7 @@ export async function extractExpenseDraft(
     const amountAnswer = selected(answers, "amount");
     const dateAnswer = selected(answers, "date");
     const vatAnswer = selected(answers, "vat");
+    const categoryAnswer = selected(answers, "category");
     const amountCandidate =
       amountAnswer && amountAnswer.choice !== NONE
         ? parseMoneyCandidate(amountAnswer.choice)
@@ -128,11 +148,16 @@ export async function extractExpenseDraft(
       vatAnswer && vatAnswer.choice !== UNSPECIFIED
         ? (Number(vatAnswer.choice) as BtwRate)
         : undefined;
+    const categoryId =
+      categoryAnswer && categoryAnswer.choice !== UNSPECIFIED
+        ? Number(categoryAnswer.choice)
+        : undefined;
 
     return {
       ...(amountCandidate === null ? {} : { importe_cents: amountCandidate }),
       ...(date === null ? {} : { fecha: date }),
       ...(vat === undefined ? {} : { tasa_btw: vat }),
+      ...(categoryId === undefined ? {} : { categoria_id: categoryId }),
       confidence: {
         ...(amountCandidate === null || !amountAnswer
           ? {}
@@ -143,6 +168,9 @@ export async function extractExpenseDraft(
         ...(vat === undefined || !vatAnswer
           ? {}
           : { vat: vatAnswer.confidence }),
+        ...(categoryId === undefined || !categoryAnswer
+          ? {}
+          : { category: categoryAnswer.confidence }),
       },
     };
   } catch (error: unknown) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildAccountantExpenseAction } from "../../src/atoms/accountantExpenseAction.js";
 import {
   extractDateCandidates,
+  extractExpenseConcept,
   extractExpenseTextHints,
   extractMoneyCandidates,
   extractVatCandidates,
@@ -63,6 +64,14 @@ describe("expenseExtraction", () => {
     });
   });
 
+  it("keeps the user's descriptive phrase as the expense concept", () => {
+    expect(
+      extractExpenseConcept(
+        "Quiero registrar un gasto para Cliente vivo por 25 eur, fue ayer con IVA del 9%, cena con cliente",
+        [{ tenant_id: "cliente-vivo", display_name: "Cliente vivo" }],
+      ),
+    ).toBe("cena con cliente");
+  });
   it("builds an authenticated client handoff without trusting a client id", () => {
     const action = buildAccountantExpenseAction(
       "Registrar un gasto para Acme",
