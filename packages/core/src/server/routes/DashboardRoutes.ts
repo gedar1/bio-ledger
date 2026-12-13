@@ -10,6 +10,7 @@ import {
 } from "../middleware/requestAccess.js";
 import { chatProfileFor } from "../middleware/requestAccess.js";
 import type { TenantAuthService } from "../services/TenantAuthService.js";
+import { AccountantOverviewService } from "../services/AccountantOverviewService.js";
 import { AccountantAuthService } from "../services/AccountantAuthService.js";
 import { LEDGER_ACCOUNTANT_PROFILE } from "../../atoms/chatProfiles.js";
 import {
@@ -79,7 +80,9 @@ export function setupDashboardRoutes(
   health: HealthServer,
   tenantManager: TenantManager,
   tenantAuthService?: TenantAuthService,
+  dataDir: string = "./data",
 ): void {
+  const accountantOverview = new AccountantOverviewService(dataDir);
   health.registerData("tools", async (body?: any) => {
     const tenantId = resolveTenantId(body || {}, tenantAuthService);
     try {
@@ -274,6 +277,70 @@ export function setupDashboardRoutes(
         )
       : null;
     return { action };
+  });
+
+  health.registerData("accountant/overview", async (body?: any) => {
+    const header = body?._authHeader;
+    if (
+      !tenantAuthService ||
+      typeof header !== "string" ||
+      !header.startsWith("Bearer ")
+    ) {
+      return {
+        error: "Token de contador no válido",
+        code: "AUTH_INVALID_TOKEN",
+      };
+    }
+    const claims = AccountantAuthService.verifyToken(header.slice(7));
+    if (!claims) {
+      return {
+        error: "Token de contador no válido",
+        code: "AUTH_INVALID_TOKEN",
+      };
+    }
+    const clients = tenantAuthService.clientsOwnedBy(claims.account_id);
+    return { overview: await accountantOverview.getOverview(clients) };
+  });
+
+  health.registerData("accountant/client-overview", async (body?: any) => {
+    const header = body?._authHeader;
+    if (
+      !tenantAuthService ||
+      typeof header !== "string" ||
+      !header.startsWith("Bearer ")
+    ) {
+      return {
+        error: "Token de contador no válido",
+        code: "AUTH_INVALID_TOKEN",
+      };
+    }
+    const claims = AccountantAuthService.verifyToken(header.slice(7));
+    if (!claims) {
+      return {
+        error: "Token de contador no válido",
+        code: "AUTH_INVALID_TOKEN",
+      };
+    }
+    const tenantId = typeof body?.tenant_id === "string" ? body.tenant_id : "";
+    if (
+      !tenantId ||
+      !tenantAuthService.accountOwnsTenant(claims.account_id, tenantId)
+    ) {
+      return {
+        error: "Cliente no pertenece a esta cuenta",
+        code: "TENANT_NOT_FOUND",
+      };
+    }
+    const client = tenantAuthService
+      .clientsOwnedBy(claims.account_id)
+      .find((candidate) => candidate.tenant_id === tenantId);
+    if (!client) {
+      return { error: "Cliente no encontrado", code: "TENANT_NOT_FOUND" };
+    }
+    const overview = await accountantOverview.getClientOverview(client);
+    return overview
+      ? { overview }
+      : { error: "Cliente no encontrado", code: "TENANT_NOT_FOUND" };
   });
 
   health.registerData("tenant-profile", async (body?: any) => {

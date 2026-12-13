@@ -121,6 +121,7 @@ const resources = {
         errorSend: "Het bericht is niet verzonden. Probeer het opnieuw.",
         expenseSaved:
           "Uitgave opgeslagen voor {{client}} voor €{{amount}}. Staat: in behandeling.",
+        draftControls: "Velden uit je bericht",
         viewTotal: "Totaal",
         viewCategoryTitle: "Uitgaven per categorie, {{period}}",
         viewExpensesTotalTitle: "Uitgaven Totaal",
@@ -263,6 +264,7 @@ const resources = {
         errorSend: "No se pudo enviar tu mensaje. Inténtalo de nuevo.",
         expenseSaved:
           "Gasto guardado para {{client}} por {{amount}} €. Quedó pendiente de revisión.",
+        draftControls: "Campos detectados en tu mensaje",
         viewTotal: "Total",
         viewCategoryTitle: "Gasto por categoría, {{period}}",
         viewExpensesTotalTitle: "Gastos totales",
@@ -405,6 +407,7 @@ const resources = {
         errorSend: "Your message could not be sent. Try again.",
         expenseSaved:
           "Expense saved for {{client}} for €{{amount}}. It is pending review.",
+        draftControls: "Fields detected from your message",
         viewTotal: "Total",
         viewCategoryTitle: "Spending by category, {{period}}",
         viewExpensesTotalTitle: "Total expenses",

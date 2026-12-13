@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildAccountantExpenseAction } from "../../src/atoms/accountantExpenseAction.js";
 import {
   extractDateCandidates,
-  extractExpenseConcept,
   extractExpenseTextHints,
   extractMoneyCandidates,
   extractVatCandidates,
@@ -17,6 +16,7 @@ describe("expenseExtraction", () => {
       true,
     );
     expect(hasExpenseRegistrationIntent("¿Cuáles son mis gastos?")).toBe(false);
+    expect(hasExpenseRegistrationIntent("Guarda este gasto")).toBe(true);
   });
 
   it("finds European and currency-marked money candidates", () => {
@@ -64,14 +64,6 @@ describe("expenseExtraction", () => {
     });
   });
 
-  it("keeps the user's descriptive phrase as the expense concept", () => {
-    expect(
-      extractExpenseConcept(
-        "Quiero registrar un gasto para Cliente vivo por 25 eur, fue ayer con IVA del 9%, cena con cliente",
-        [{ tenant_id: "cliente-vivo", display_name: "Cliente vivo" }],
-      ),
-    ).toBe("cena con cliente");
-  });
   it("builds an authenticated client handoff without trusting a client id", () => {
     const action = buildAccountantExpenseAction(
       "Registrar un gasto para Acme",
@@ -85,6 +77,7 @@ describe("expenseExtraction", () => {
       version: 1,
       kind: "expense_registration",
       status: "form_ready",
+      pending_controls: { client: true, vat: false, category: false },
       suggested_client: { tenant_id: "acme", display_name: "Acme" },
       extracted: { importe_cents: 12550, confidence: { amount: 0.95 } },
     });

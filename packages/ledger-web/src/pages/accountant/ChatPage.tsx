@@ -1,9 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost } from "../../api";
-import { AccountantExpenseCapture, ChatPanel, ViewPanel } from "@/components";
+import {
+  AccountantClientPanel,
+  AccountantDraftControls,
+  AccountantExpenseCapture,
+  AccountantOverviewPanel,
+  ChatPanel,
+  ViewPanel,
+} from "@/components";
+import type { AccountantDraftPatch } from "@/components";
 import type {
+  AccountantClientOverview,
   AccountantExpenseAction,
+  AccountantOverview,
   Category,
   ChatView,
   ClientRow,
@@ -16,6 +26,16 @@ function sameExpenseAction(
 ): boolean {
   if (left === right) return true;
   if (!left || !right) return false;
+  const leftControls = left.pending_controls ?? {
+    client: false,
+    vat: false,
+    category: false,
+  };
+  const rightControls = right.pending_controls ?? {
+    client: false,
+    vat: false,
+    category: false,
+  };
   return (
     left.status === right.status &&
     left.suggested_client?.tenant_id === right.suggested_client?.tenant_id &&
@@ -23,11 +43,77 @@ function sameExpenseAction(
     left.extracted.fecha === right.extracted.fecha &&
     left.extracted.tasa_btw === right.extracted.tasa_btw &&
     left.extracted.categoria_id === right.extracted.categoria_id &&
-    left.extracted.concepto === right.extracted.concepto
+    leftControls.client === rightControls.client &&
+    leftControls.vat === rightControls.vat &&
+    leftControls.category === rightControls.category
   );
 }
 
-/** Asistente del contador y captura guiada de un gasto desde el chat. */
+function mergeExpenseAction(
+  previous: AccountantExpenseAction | null,
+  next: AccountantExpenseAction | null,
+): AccountantExpenseAction | null {
+  if (!previous || !next) return next;
+  if (
+    previous.status !== next.status ||
+    previous.suggested_client?.tenant_id !== next.suggested_client?.tenant_id
+  ) {
+    return next;
+  }
+  return {
+    ...next,
+    pending_controls: {
+      ...(previous.pending_controls ?? {
+        client: false,
+        vat: false,
+        category: false,
+      }),
+      ...(next.pending_controls ?? {}),
+    },
+    extracted: {
+      ...previous.extracted,
+      ...next.extracted,
+      confidence: {
+        ...previous.extracted.confidence,
+        ...next.extracted.confidence,
+      },
+    },
+  };
+}
+
+function applyDraftPatch(
+  action: AccountantExpenseAction | null,
+  patch: AccountantDraftPatch,
+): AccountantExpenseAction | null {
+  if (!action) return action;
+  return {
+    ...action,
+    ...(patch.suggested_client
+      ? {
+          suggested_client: patch.suggested_client,
+          status: "form_ready" as const,
+        }
+      : {}),
+    pending_controls: {
+      ...(action.pending_controls ?? {
+        client: false,
+        vat: false,
+        category: false,
+      }),
+      ...(patch.pending_controls ?? {}),
+    },
+    extracted: {
+      ...action.extracted,
+      ...patch.extracted,
+      confidence: {
+        ...action.extracted.confidence,
+        ...patch.extracted.confidence,
+      },
+    },
+  };
+}
+
+/** Workspace del contador: clientes, resumen, resultados estructurados y chat. */
 export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const { t } = useTranslation();
   const [view, setView] = useState<ChatView | null>(null);
@@ -35,7 +121,12 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const [assistantNotice, setAssistantNotice] = useState<string | null>(null);
   const [clearInputSignal, setClearInputSignal] = useState(0);
   const [clients, setClients] = useState<ClientRow[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [overview, setOverview] = useState<AccountantOverview | null>(null);
+  const [clientOverview, setClientOverview] =
+    useState<AccountantClientOverview | null>(null);
   const [draftCategories, setDraftCategories] = useState<Category[]>([]);
+  const draftOverridesRef = useRef<AccountantDraftPatch | null>(null);
   const draftBody = useMemo(
     () => ({
       categories: draftCategories.map(({ id, nombre }) => ({ id, nombre })),
@@ -43,11 +134,57 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
     [draftCategories],
   );
 
+  const loadOverview = useCallback(async () => {
+    try {
+      const data = await apiPost<{ overview: AccountantOverview }>(
+        "accountant/overview",
+        {},
+        token,
+      );
+      setOverview(data.overview);
+    } catch {
+      setOverview(null);
+    }
+  }, [token]);
+
+  const loadClientOverview = useCallback(
+    async (tenantId: string | null) => {
+      if (!tenantId) {
+        setClientOverview(null);
+        return;
+      }
+      try {
+        const data = await apiPost<{ overview: AccountantClientOverview }>(
+          "accountant/client-overview",
+          { tenant_id: tenantId },
+          token,
+        );
+        setClientOverview(data.overview);
+      } catch {
+        setClientOverview(null);
+      }
+    },
+    [token],
+  );
+
+  const handleSelectClient = useCallback((tenantId: string) => {
+    setSelectedClientId(tenantId);
+    setView(null);
+    setAction(null);
+    draftOverridesRef.current = null;
+    setAssistantNotice(null);
+  }, []);
+
   const handleAction = useCallback(
     (nextAction: AccountantExpenseAction | null) => {
+      draftOverridesRef.current = null;
       setAction((previous) =>
         sameExpenseAction(previous, nextAction) ? previous : nextAction,
       );
+      if (nextAction) {
+        setView(null);
+        setClientOverview(null);
+      }
       setDraftCategories([]);
       setAssistantNotice(null);
     },
@@ -56,14 +193,38 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
 
   const handleDraft = useCallback(
     (nextAction: AccountantExpenseAction | null) => {
-      setAction((previous) =>
-        sameExpenseAction(previous, nextAction) ? previous : nextAction,
-      );
+      if (!nextAction) draftOverridesRef.current = null;
+      setAction((previous) => {
+        const merged = mergeExpenseAction(previous, nextAction);
+        return draftOverridesRef.current
+          ? applyDraftPatch(merged, draftOverridesRef.current)
+          : merged;
+      });
+      if (nextAction) {
+        setView(null);
+        setClientOverview(null);
+      }
       if (!nextAction) setDraftCategories([]);
       setAssistantNotice(null);
     },
     [],
   );
+
+  const handleDraftPatch = useCallback((patch: AccountantDraftPatch) => {
+    const previous = draftOverridesRef.current;
+    draftOverridesRef.current = {
+      suggested_client: patch.suggested_client ?? previous?.suggested_client,
+      pending_controls: {
+        ...(previous?.pending_controls ?? {}),
+        ...(patch.pending_controls ?? {}),
+      },
+      extracted: {
+        ...(previous?.extracted ?? {}),
+        ...patch.extracted,
+      },
+    };
+    setAction((current) => applyDraftPatch(current, patch));
+  }, []);
 
   const handleCategoriesLoaded = useCallback(
     (categories: readonly Category[]) => {
@@ -91,45 +252,88 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
         if (!cancelled) setClients(data.clients);
       })
       .catch(() => {
-        // El chat sigue disponible; el formulario exige una lista autenticada de clientes.
+        // El workspace sigue disponible aunque la lista no pueda cargarse.
       });
     return () => {
       cancelled = true;
     };
   }, [token]);
 
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  useEffect(() => {
+    void loadClientOverview(selectedClientId);
+  }, [loadClientOverview, selectedClientId]);
+
+  const centerContent = view ? (
+    <ViewPanel view={view} />
+  ) : action && clients.length > 0 ? (
+    <AccountantExpenseCapture
+      key={`${action.status}:${action.suggested_client?.tenant_id ?? ""}`}
+      token={token}
+      action={action}
+      clients={clients}
+      onCategoriesLoaded={handleCategoriesLoaded}
+      onCreated={(message) => {
+        draftOverridesRef.current = null;
+        setAction(null);
+        setAssistantNotice(message);
+        setClearInputSignal((value) => value + 1);
+        void loadOverview();
+        void loadClientOverview(selectedClientId);
+      }}
+    />
+  ) : (
+    <AccountantOverviewPanel
+      overview={overview}
+      clientOverview={clientOverview}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <h2 className="font-serif text-3xl">{t("nav.chat")}</h2>
-      <div className="grid gap-6 lg:h-[50vh] lg:grid-cols-2">
-        <ChatPanel
-          token={token}
-          onView={setView}
-          onAction={handleAction}
-          assistantNotice={assistantNotice}
-          draftEndpoint="accountant/expense-draft"
-          onDraft={handleDraft}
-          draftBody={draftBody}
-          extraBody={draftBody}
-          clearInputSignal={clearInputSignal}
-          endpoint="accountant/chat"
-        />
-        <ViewPanel view={view} />
-      </div>
-      {action && clients.length > 0 && (
-        <AccountantExpenseCapture
-          key={`${action.status}:${action.suggested_client?.tenant_id ?? ""}`}
-          token={token}
-          action={action}
+      <div className="grid min-h-0 gap-6 lg:h-[calc(100vh-12rem)] lg:grid-cols-[repeat(3,minmax(0,1fr))] lg:items-stretch">
+        <AccountantClientPanel
           clients={clients}
-          onCategoriesLoaded={handleCategoriesLoaded}
-          onCreated={(message) => {
-            setAction(null);
-            setAssistantNotice(message);
-            setClearInputSignal((value) => value + 1);
+          selectedClientId={selectedClientId}
+          onSelect={handleSelectClient}
+          onBack={() => {
+            setSelectedClientId(null);
+            setClientOverview(null);
           }}
         />
-      )}
+        <section className="min-h-0 min-w-0 overflow-y-auto">
+          {centerContent}
+        </section>
+        <div className="h-full min-h-0 min-w-0">
+          <ChatPanel
+            token={token}
+            onView={setView}
+            onAction={handleAction}
+            assistantNotice={assistantNotice}
+            draftEndpoint="accountant/expense-draft"
+            onDraft={handleDraft}
+            draftBody={draftBody}
+            draftControls={(input, setInput) =>
+              action ? (
+                <AccountantDraftControls
+                  action={action}
+                  clients={clients}
+                  onPatch={handleDraftPatch}
+                  onInputUpdate={setInput}
+                  input={input}
+                />
+              ) : null
+            }
+            extraBody={draftBody}
+            clearInputSignal={clearInputSignal}
+            endpoint="accountant/chat"
+          />
+        </div>
+      </div>
     </div>
   );
 };
