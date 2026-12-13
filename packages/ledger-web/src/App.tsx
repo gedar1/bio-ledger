@@ -6,6 +6,7 @@ import {
   NavLink,
   Route,
   Routes,
+  useLocation,
   useNavigate,
   useParams,
 } from "react-router-dom";
@@ -57,15 +58,12 @@ function Shell({
       <header className="border-b border-hairline-soft">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-8">
-            <img src={logo} alt="Bio Ledger" />
+            <img className="w-24" src={logo} alt="Bio Ledger" />
             <nav className="flex gap-6">
               {session.role === "accountant" ? (
                 <>
-                  <NavLink to="/contador/clientes" className={link}>
-                    {t("nav.clients")}
-                  </NavLink>
                   <NavLink to="/contador/asistente" className={link}>
-                    {t("nav.chat")}
+                    {t("nav.clients")}
                   </NavLink>
                 </>
               ) : (
@@ -108,13 +106,13 @@ function Shell({
           </div>
         </div>
       </header>
-      <main className="mx-12 max-w-7xl px-6 py-10">{children}</main>
+      <main className="mx-12 max-w-8xl px-6 py-10">{children}</main>
     </div>
   );
 }
 
 /** Solo entra un token de contador; un cliente se envía a su pantalla. */
-function AccountantRoute({ session }: { session: Session | null }) {
+function AccountantRoute({ session }: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
     return <Navigate to="/cliente/gastos" replace />;
@@ -203,9 +201,10 @@ function ClientRoute({ session }: Readonly<{ session: Session | null }>) {
 }
 
 export default function App() {
+  const location = useLocation();
   const session = loadSession();
   return (
-    <Routes>
+    <Routes location={location}>
       <Route path="/login" element={<LoginPage />} />
       <Route
         path="/contador/clientes"

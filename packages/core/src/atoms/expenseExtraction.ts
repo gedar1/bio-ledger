@@ -1,5 +1,4 @@
 import type { BtwRate } from "./expenseRules.js";
-import type { ClienteRef } from "./clienteExtraction.js";
 
 export interface ExpenseTextHints {
   readonly intent: boolean;
@@ -13,12 +12,17 @@ export interface ExpenseCategoryOption {
   readonly nombre: string;
 }
 
+export interface ExpenseDraftControls {
+  readonly client: boolean;
+  readonly vat: boolean;
+  readonly category: boolean;
+}
+
 export interface ExtractedExpenseDraft {
   readonly importe_cents?: number;
   readonly fecha?: string;
   readonly tasa_btw?: BtwRate;
   readonly categoria_id?: number;
-  readonly concepto?: string;
   readonly confidence: Readonly<{
     amount?: number;
     date?: number;
@@ -64,56 +68,20 @@ function unique(values: readonly string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
- * Conserva el fragmento descriptivo que el usuario escribió para el concepto. Se eliminan
- * únicamente los valores ya interpretados, nunca se le pide a Jev que invente el texto.
- */
-export function extractExpenseConcept(
-  text: string,
-  clientes: readonly ClienteRef[] = [],
-): string | null {
-  let value = text;
-  const remove = (candidate: string): void => {
-    if (!candidate) return;
-    value = value.replace(new RegExp(escapeRegExp(candidate), "gi"), " ");
+export function detectExpenseDraftControls(text: string): ExpenseDraftControls {
+  const normalized = normalize(text);
+  return {
+    client: /\bpara(?:\s|$)/.test(normalized),
+    vat: /\b(?:iva|btw|vat)\b|\b(?:0|9|21)\s*%/.test(normalized),
+    category: false,
   };
-
-  for (const client of clientes) {
-    remove(client.display_name);
-    remove(client.tenant_id);
-  }
-  for (const candidate of extractMoneyCandidates(text)) remove(candidate);
-  for (const candidate of extractDateCandidates(text)) remove(candidate);
-  value = value.replace(
-    /\b(?:con\s+)?(?:iva|btw|vat)\s*(?:del|de|al)?\s*(?:0|9|21)\s*%|\b(?:0|9|21)\s*%\s*(?:iva|btw|vat)\b/gi,
-    " ",
-  );
-  value = value.replace(
-    /\b(?:quiero|necesito|puedes|por favor)?\s*(?:registrar|registra|registro|crear|crea|agregar|agrega|anadir|añadir|apuntar|apunta|contabilizar|contabiliza|dar de alta)\s+(?:un|una)?\s*(?:gasto|factura|recibo)\b/gi,
-    " ",
-  );
-
-  value = value.replace(/\s+/g, " ").trim();
-  let previous = "";
-  while (value !== previous) {
-    previous = value;
-    value = value
-      .replace(/^(?:(?:para|por|de|del|fue|con|el|la|y)\b[\s,.;:]*)+/i, "")
-      .trim();
-  }
-  value = value.replace(/^[\s,.;:!?-]+|[\s,.;:!?-]+$/g, "").trim();
-  return value.length > 0 && value.length <= 200 ? value : null;
 }
 
 /** Detecta la intención, sin afirmar que el gasto deba crearse. */
 export function hasExpenseRegistrationIntent(text: string): boolean {
   const normalized = normalize(text);
   const action =
-    /\b(registrar|registro|registra|crear|crea|agregar|agrega|anadir|anade|apuntar|apunta|contabilizar|contabiliza|dar de alta)\b/.test(
+    /\b(registrar|registro|registra|crear|crea|guardar|guarda|agregar|agrega|anadir|anade|apuntar|apunta|contabilizar|contabiliza|dar de alta)\b/.test(
       normalized,
     );
   const expense = /\b(gasto|gastos|factura|facturas|recibo|recibos)\b/.test(

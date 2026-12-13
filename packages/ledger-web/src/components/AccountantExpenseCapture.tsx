@@ -26,9 +26,6 @@ function formFromAction(action: AccountantExpenseAction): ExpenseForm {
     ...(action.extracted.categoria_id === undefined
       ? {}
       : { categoria_id: action.extracted.categoria_id }),
-    ...(action.extracted.concepto === undefined
-      ? {}
-      : { concepto: action.extracted.concepto }),
   };
 }
 

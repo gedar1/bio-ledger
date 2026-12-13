@@ -1,7 +1,14 @@
+import type { ReactNode } from "react";
+
 export interface AccountantExpenseAction {
   version: 1;
   kind: "expense_registration";
   status: "client_required" | "form_ready";
+  pending_controls: {
+    client: boolean;
+    vat: boolean;
+    category: boolean;
+  };
   suggested_client?: {
     tenant_id: string;
     display_name: string;
@@ -11,7 +18,6 @@ export interface AccountantExpenseAction {
     fecha?: string;
     tasa_btw?: 0 | 9 | 21;
     categoria_id?: number;
-    concepto?: string;
     confidence: {
       amount?: number;
       date?: number;
@@ -38,6 +44,11 @@ export interface ChatPanelProps {
   clearInputSignal?: number;
   /** Datos autenticados adicionales para la extracción del borrador. */
   draftBody?: Record<string, unknown>;
+  /** Controles compactos que aparecen encima del input del chat. */
+  draftControls?: (
+    input: string,
+    setInput: (value: string) => void,
+  ) => ReactNode;
   /** Ruta de la API a la que se envían los mensajes. Por defecto "chat". */
   endpoint?: string;
   /** Campos extra que viajan con cada mensaje. */

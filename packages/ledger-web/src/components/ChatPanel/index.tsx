@@ -25,6 +25,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onDraft,
   clearInputSignal,
   draftBody,
+  draftControls,
   endpoint = "chat",
   extraBody,
 }) => {
@@ -183,17 +184,19 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-3">
+      {draftControls?.(input, setInput)}
+      <form onSubmit={handleSubmit} className="flex items-end gap-3">
         <label htmlFor="chat-input" className="sr-only">
           {t("chat.placeholder")}
         </label>
-        <input
+        <textarea
           id="chat-input"
+          rows={2}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("chat.placeholder")}
           disabled={busy}
-          className="h-11 flex-1 rounded-lg border border-hairline-strong px-3 text-sm focus:border-2 focus:border-primary focus:outline-none disabled:opacity-50"
+          className="min-h-11 flex-1 resize-y rounded-lg border border-hairline-strong px-3 py-2 text-sm focus:border-2 focus:border-primary focus:outline-none disabled:opacity-50"
         />
         <button
           type="submit"
