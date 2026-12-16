@@ -43,7 +43,7 @@ export function LoginPage() {
           username: data.username,
         };
         saveSession(session);
-        navigate("/contador/clientes", { replace: true });
+        navigate("/contador/asistente", { replace: true });
         return;
       }
       const data = await apiPost<ClientLoginData>(

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { apiPost } from "../../api";
 import {
   AccountantClientPanel,
@@ -115,7 +114,6 @@ function applyDraftPatch(
 
 /** Workspace del contador: clientes, resumen, resultados estructurados y chat. */
 export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
-  const { t } = useTranslation();
   const [view, setView] = useState<ChatView | null>(null);
   const [action, setAction] = useState<AccountantExpenseAction | null>(null);
   const [assistantNotice, setAssistantNotice] = useState<string | null>(null);
@@ -293,9 +291,12 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <h2 className="font-serif text-3xl">{t("nav.chat")}</h2>
-      <div className="grid min-h-0 gap-6 lg:h-[calc(100vh-12rem)] lg:grid-cols-[repeat(3,minmax(0,1fr))] lg:items-stretch">
+    <div id="main-page-accountant" className="flex flex-col gap-6">
+      {/* <h2 className="font-serif text-3xl">{t("nav.chat")}</h2> */}
+      <div
+        className="grid min-h-0 gap-6 lg:h-[calc(100vh-12rem)] lg:grid-cols-[minmax(200px,1fr)_minmax(0,1.35fr)_minmax(280px,1fr)]
+ lg:items-stretch"
+      >
         <AccountantClientPanel
           clients={clients}
           selectedClientId={selectedClientId}
@@ -305,10 +306,13 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
             setClientOverview(null);
           }}
         />
-        <section className="min-h-0 min-w-0 overflow-y-auto">
+        <section
+          id={`accountant-panel-info-${selectedClientId ?? "general"}`}
+          className="min-h-0 min-w-0 overflow-y-auto"
+        >
           {centerContent}
         </section>
-        <div className="h-full min-h-0 min-w-0">
+        <div id="chat-accountant" className="h-full min-h-0 min-w-0">
           <ChatPanel
             token={token}
             onView={setView}

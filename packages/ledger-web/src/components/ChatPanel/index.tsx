@@ -35,6 +35,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [busy, setBusy] = useState(false);
   const cancelledRef = useRef(false);
   const draftRequestRef = useRef(0);
+  const lastDraftKeyRef = useRef<string | null>(null);
   const emptyDraftNotifiedRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const failedMessage = messages.find((m) => m.failed);
@@ -61,7 +62,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
   useEffect(() => {
     const requestId = ++draftRequestRef.current;
-    if (!draftEndpoint || input.trim() === "") {
+    const message = input.trim();
+    if (!draftEndpoint || message === "") {
+      lastDraftKeyRef.current = null;
       if (!emptyDraftNotifiedRef.current) {
         emptyDraftNotifiedRef.current = true;
         onDraft?.(null);
@@ -69,11 +72,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       return;
     }
     emptyDraftNotifiedRef.current = false;
+    const draftKey = `${message}:${JSON.stringify(draftBody ?? {})}`;
+    if (lastDraftKeyRef.current === draftKey) return;
+    lastDraftKeyRef.current = draftKey;
 
     const timer = window.setTimeout(() => {
       void apiPost<{ action?: AccountantExpenseAction }>(
         draftEndpoint,
-        { ...draftBody, message: input.trim() },
+        { ...draftBody, message },
         token,
       )
         .then((data) => {
@@ -140,7 +146,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   }
 
   return (
-    <section className="relative flex h-full min-h-0 flex-col gap-6">
+    <section className="relative flex h-full  flex-col gap-6">
       <img
         src={BloubAttentif}
         alt=""
