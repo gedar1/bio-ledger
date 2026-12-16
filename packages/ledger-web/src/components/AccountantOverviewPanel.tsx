@@ -1,18 +1,19 @@
 import { useTranslation } from "react-i18next";
 import { eur } from "../shared";
-import type {
-  AccountantClientOverview,
-  AccountantOverview,
-} from "../types";
+import type { AccountantClientOverview, AccountantOverview } from "../types";
+import Stat from "@/shared/components/stat";
+import circle_check from "@/assets/icons/circle-check.svg";
+import circle_dashed_check from "@/assets/icons/circle-dashed-check.svg";
+import sticky_note_x from "@/assets/icons/sticky-note-x.svg";
 
-function Stat({ label, value }: Readonly<{ label: string; value: string }>) {
-  return (
-    <div className="rounded-lg border border-hairline-soft p-4">
-      <p className="text-xs text-steel">{label}</p>
-      <p className="mt-2 text-xl font-medium tabular-nums">{value}</p>
-    </div>
-  );
-}
+// function Stat({ label, value }: Readonly<{ label: string; value: string }>) {
+//   return (
+//     <div className="flex flex-row rounded-lg border border-hairline-soft p-4">
+//       <p className="text-xs text-steel">{label}</p>
+//       <p className="mt-2 text-xl font-medium tabular-nums">{value}</p>
+//     </div>
+//   );
+// }
 
 export function AccountantOverviewPanel({
   overview,
@@ -26,24 +27,39 @@ export function AccountantOverviewPanel({
 
   if (selected) {
     return (
-      <section className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5">
-        <div>
-          <p className="text-xs text-steel">{t("clients.displayName")}</p>
+      <section
+        id={`info-client-${selected.tenant_id}`}
+        className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5"
+      >
+        <div className="flex flex-row items-center justify-between gap-2 rounded-lg border-2 border-gray-200 p-5">
           <h3 className="font-serif text-2xl">{selected.display_name}</h3>
-          <p className="font-mono text-xs text-steel">{selected.tenant_id}</p>
+          <Stat
+            label={selected.tenant_id}
+            value={selected.tenant_id}
+            tone="warning"
+          />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-row gap-4 items-center flex-wrap rounded-lg border-2 border-gray-200 p-5">
           <Stat
             label={t("expenses.status.PENDIENTE")}
             value={`${selected.pending_count} · ${eur(selected.pending_cents)}`}
+            tone="warning"
+            iconSrc={circle_dashed_check}
+            size="w-5 h-5"
           />
           <Stat
             label={t("statement.approvedTotal")}
             value={eur(selected.approved_current_month_cents)}
+            tone="success"
+            iconSrc={circle_check}
+            size="w-5 h-5"
           />
           <Stat
             label={t("statement.noSupport")}
             value={String(selected.without_support_count)}
+            tone="neutral"
+            showLabel
+            iconSrc={sticky_note_x}
           />
         </div>
         <div>
@@ -57,13 +73,18 @@ export function AccountantOverviewPanel({
                   <tr>
                     <th className="px-3 py-2">{t("expenses.date")}</th>
                     <th className="px-3 py-2">{t("expenses.concept")}</th>
-                    <th className="px-3 py-2 text-right">{t("expenses.amount")}</th>
+                    <th className="px-3 py-2 text-right">
+                      {t("expenses.amount")}
+                    </th>
                     <th className="px-3 py-2">{t("expenses.state")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {selected.recent_expenses.map((expense) => (
-                    <tr key={expense.id} className="border-t border-hairline-soft">
+                    <tr
+                      key={expense.id}
+                      className="border-t border-hairline-soft"
+                    >
                       <td className="px-3 py-2">{expense.fecha}</td>
                       <td className="px-3 py-2">{expense.concepto}</td>
                       <td className="px-3 py-2 text-right tabular-nums">
@@ -92,24 +113,39 @@ export function AccountantOverviewPanel({
   }
 
   return (
-    <section className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5">
-      <div>
-        <p className="text-xs text-steel">{t("nav.clients")}</p>
-        <h3 className="font-serif text-2xl">{t("statement.title")}</h3>
+    <section
+      id={`info-clients-accountant`}
+      className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5"
+    >
+      <div className="flex flex-row gap-4 items-center ">
+        <h3 className="font-serif text-xl">{t("statement.title")}</h3>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Stat label={t("clients.title")} value={String(overview.clients_count)} />
+      <div className="flex flex-row gap-4 flex-wrap">
         <Stat
-          label={t("expenses.status.PENDIENTE")}
-          value={`${overview.pending_count} · ${eur(overview.pending_cents)}`}
+          label={t("clients.title")}
+          value={String(overview.clients_count)}
+          showLabel
         />
         <Stat
           label={t("statement.approvedTotal")}
           value={eur(overview.approved_current_month_cents)}
+          tone="success"
+          iconSrc={circle_check}
+          size="w-5 h-5"
+        />
+        <Stat
+          label={t("expenses.status.PENDIENTE")}
+          value={`${overview.pending_count} · ${eur(overview.pending_cents)}`}
+          tone="warning"
+          iconSrc={circle_dashed_check}
+          size="w-5 h-5"
         />
         <Stat
           label={t("statement.noSupport")}
           value={String(overview.without_support_count)}
+          tone="neutral"
+          showLabel
+          iconSrc={sticky_note_x}
         />
       </div>
     </section>

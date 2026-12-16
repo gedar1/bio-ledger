@@ -1,8 +1,4 @@
-import {
-  GoogleGenerativeAI,
-  HarmBlockThreshold,
-  HarmCategory,
-} from "@google/generative-ai";
+import { GoogleGenAI } from "@google/genai";
 import { resolveProviderApiKey } from "../../config/llmConfig.js";
 import { ProviderError } from "../../errors.js";
 import { formatToolsForGemini } from "../../atoms/toolFormat.js";
@@ -25,23 +21,11 @@ import type {
   ProviderOptions,
 } from "./providerTypes.js";
 
-export interface GeminiChatSession {
-  sendMessage(
-    message: unknown,
-    options?: { readonly signal?: AbortSignal },
-  ): Promise<unknown>;
-  sendMessageStream?(
-    message: unknown,
-    options?: { readonly signal?: AbortSignal },
-  ): Promise<unknown>;
-}
-
-export interface GeminiModel {
-  startChat(options: unknown): GeminiChatSession;
-}
-
 export interface GeminiClient {
-  getGenerativeModel(options: unknown): GeminiModel;
+  readonly models: {
+    generateContent(request: unknown): Promise<unknown>;
+    generateContentStream(request: unknown): Promise<AsyncGenerator<unknown>>;
+  };
 }
 
 export interface GeminiProviderOptions extends Omit<ProviderOptions, "model"> {
@@ -70,55 +54,27 @@ function transportError(
   return providerError("gemini", error, phase);
 }
 
-interface GeminiToolCorrelation {
-  readonly id: string;
-  readonly name: string;
-  readonly index: number;
-}
 interface GeminiProjection {
+  readonly contents: UnknownRecord[];
   readonly systemInstruction?: string;
-  readonly history: readonly UnknownRecord[];
-  readonly current: readonly UnknownRecord[];
-  readonly correlation: readonly GeminiToolCorrelation[];
 }
+
 function projectMessages(messages: readonly LLMMessage[]): GeminiProjection {
+  const contents: UnknownRecord[] = [];
+  const toolCalls = new Map<string, string>();
   const systemParts = messages
     .filter((message) => message.role === "system")
     .map((message) => message.content);
-  const nonSystem = messages.filter((message) => message.role !== "system");
-  const grouped: UnknownRecord[] = [];
-  const calls = new Map<string, GeminiToolCorrelation>();
-  const correlation: GeminiToolCorrelation[] = [];
-  let callIndex = 0;
-  let lastToolResultIndex = -1;
 
-  for (const message of nonSystem) {
-    // Los resultados de herramientas van en un turno "function". Gemini rechaza
-    // functionResponse dentro de un turno "user" cuando viene del historial.
-    const role =
-      message.role === "assistant"
-        ? "model"
-        : message.role === "tool"
-          ? "function"
-          : "user";
-    const parts: UnknownRecord[] = [];
+  for (const message of messages) {
+    if (message.role === "system") continue;
     if (message.role === "user") {
-      parts.push({ text: message.content });
-    } else if (message.role === "assistant") {
-      if (message.content) parts.push({ text: message.content });
-      for (const call of message.toolCalls) {
-        const entry = { id: call.id, name: call.name, index: callIndex++ };
-        calls.set(call.id, entry);
-        correlation.push(entry);
-        parts.push({ functionCall: { name: call.name, args: call.arguments } });
-      }
-    } else if (message.role === "tool") {
-      const entry = calls.get(message.toolCallId);
-      if (
-        !entry ||
-        entry.name !== message.name ||
-        entry.index < lastToolResultIndex
-      ) {
+      contents.push({ role: "user", parts: [{ text: message.content }] });
+      continue;
+    }
+    if (message.role === "tool") {
+      const name = toolCalls.get(message.toolCallId);
+      if (!name || name !== message.name) {
         throw new ProviderError(
           "gemini",
           "malformed_response",
@@ -126,32 +82,46 @@ function projectMessages(messages: readonly LLMMessage[]): GeminiProjection {
           { retryable: false, safeContext: { field: "functionResponse" } },
         );
       }
-      lastToolResultIndex = entry.index;
-      parts.push({
-        functionResponse: {
-          name: entry.name,
-          response: {
-            content: message.content,
-            isError: message.isError,
+      contents.push({
+        role: "user",
+        parts: [
+          {
+            functionResponse: {
+              name,
+              response: {
+                content: message.content,
+                isError: message.isError,
+              },
+            },
           },
-        },
+        ],
+      });
+      continue;
+    }
+
+    const parts: UnknownRecord[] = [];
+    if (message.content) parts.push({ text: message.content });
+    for (const call of message.toolCalls) {
+      toolCalls.set(call.id, call.name);
+      const functionCall = {
+        name: call.name,
+        args: call.arguments,
+      };
+      parts.push({
+        functionCall,
+        ...(call.providerMetadata?.geminiThoughtSignature
+          ? { thoughtSignature: call.providerMetadata.geminiThoughtSignature }
+          : {}),
       });
     }
-    const previous = grouped[grouped.length - 1];
-    if (previous?.role === role && Array.isArray(previous.parts))
-      previous.parts.push(...parts);
-    else grouped.push({ role, parts });
+    contents.push({ role: "model", parts });
   }
-  const last = grouped.pop();
-  const current =
-    last && Array.isArray(last.parts) ? (last.parts as UnknownRecord[]) : [];
+
   return {
+    contents,
     ...(systemParts.length
       ? { systemInstruction: systemParts.join("\n") }
       : {}),
-    history: grouped,
-    current,
-    correlation,
   };
 }
 
@@ -169,96 +139,50 @@ function responseToCommon(
     );
   }
   const response = isRecord(value.response) ? value.response : value;
-  if (
-    !Array.isArray(response.candidates) &&
-    response.promptFeedback === undefined
-  ) {
-    throw new ProviderError(
-      "gemini",
-      "malformed_response",
-      "Respuesta Gemini inválida",
-      { retryable: true, safeContext: { field: "response" } },
-    );
-  }
   const candidates = Array.isArray(response.candidates)
     ? response.candidates
     : [];
   const candidate = candidates[0];
-  const content =
-    candidate && isRecord(candidate.content) ? candidate.content : undefined;
-  if (candidate && !content) {
-    throw new ProviderError(
-      "gemini",
-      "malformed_response",
-      "Respuesta Gemini sin contenido",
-      { retryable: true, safeContext: { field: "candidate.content" } },
-    );
-  }
+  const content = isRecord(candidate?.content) ? candidate.content : undefined;
   const parts = content && Array.isArray(content.parts) ? content.parts : [];
   const textParts: string[] = [];
   const toolCalls: LLMToolCall[] = [];
   let callIndex = indexOffset;
+
   for (const part of parts) {
-    if (!isRecord(part))
-      throw new ProviderError(
-        "gemini",
-        "malformed_response",
-        "Parte Gemini inválida",
-        { retryable: true, safeContext: { field: "parts" } },
-      );
-    const hasText = Object.prototype.hasOwnProperty.call(part, "text");
-    const hasFunctionCall = Object.prototype.hasOwnProperty.call(
-      part,
-      "functionCall",
-    );
-    if (hasText && typeof part.text !== "string")
-      throw new ProviderError(
-        "gemini",
-        "malformed_response",
-        "Texto Gemini inválido",
-        { retryable: true, safeContext: { field: "parts.text" } },
-      );
-    if (hasFunctionCall && !isRecord(part.functionCall))
-      throw new ProviderError(
-        "gemini",
-        "malformed_response",
-        "Function call Gemini inválida",
-        { retryable: true, safeContext: { field: "parts.functionCall" } },
-      );
-    if (!hasText && !hasFunctionCall)
-      throw new ProviderError(
-        "gemini",
-        "malformed_response",
-        "Parte Gemini no soportada",
-        { retryable: true, safeContext: { field: "parts" } },
-      );
-    if (hasText) textParts.push(part.text as string);
-    if (hasFunctionCall) {
-      const functionCall = part.functionCall as UnknownRecord;
-      if (typeof functionCall.name !== "string")
-        throw new ProviderError(
-          "gemini",
-          "malformed_response",
-          "Function call Gemini sin nombre",
-          { retryable: true, safeContext: { field: "functionCall" } },
-        );
-      toolCalls.push({
-        id: `gemini-${requestId}-${callIndex++}`,
-        name: functionCall.name,
-        arguments: asObject(functionCall.args ?? {}, "functionCall.args"),
-      });
-    }
+    if (!isRecord(part)) continue;
+    if (typeof part.text === "string") textParts.push(part.text);
+    if (!isRecord(part.functionCall)) continue;
+    const functionCall = part.functionCall;
+    if (typeof functionCall.name !== "string") continue;
+    const thoughtSignature =
+      typeof functionCall.thought_signature === "string"
+        ? functionCall.thought_signature
+        : typeof functionCall.thoughtSignature === "string"
+          ? functionCall.thoughtSignature
+          : typeof part.thoughtSignature === "string"
+            ? part.thoughtSignature
+            : undefined;
+    const id =
+      typeof functionCall.id === "string"
+        ? functionCall.id
+        : `gemini-${requestId}-${callIndex++}`;
+    toolCalls.push({
+      id,
+      name: functionCall.name,
+      arguments: asObject(functionCall.args ?? {}, "functionCall.args"),
+      ...(thoughtSignature
+        ? { providerMetadata: { geminiThoughtSignature: thoughtSignature } }
+        : {}),
+    });
   }
+
   const usage = isRecord(response.usageMetadata) ? response.usageMetadata : {};
-  const blocked =
-    !candidate &&
-    isRecord(response.promptFeedback) &&
-    response.promptFeedback.blockReason !== undefined;
   return {
     text: textParts.join(""),
     toolCalls,
     usage: normalizeUsage(usage.promptTokenCount, usage.candidatesTokenCount),
-    finishReason: mapFinishReason(candidate?.finishReason, blocked),
+    finishReason: mapFinishReason(candidate?.finishReason),
   };
 }
 
@@ -268,6 +192,7 @@ export class GeminiProvider implements ILLMProvider {
   private readonly client: GeminiClient;
   private readonly env: Readonly<Record<string, string | undefined>>;
   private readonly supportsStreaming: boolean;
+
   constructor(options: GeminiProviderOptions = {}) {
     this.model = options.model ?? "gemini-2.5-flash";
     this.env = options.env ?? process.env;
@@ -275,56 +200,18 @@ export class GeminiProvider implements ILLMProvider {
     this.client =
       options.client ??
       options.createClient?.(key) ??
-      (new GoogleGenerativeAI(key) as unknown as GeminiClient);
+      (new GoogleGenAI({
+        apiKey: key,
+        httpOptions: { timeout: options.timeoutMs ?? 10_000 },
+      }) as unknown as GeminiClient);
     this.supportsStreaming = options.supportsStreaming ?? true;
   }
-  private getModel(request: NormalizedLLMRequest): GeminiModel {
-    const model = this.client.getGenerativeModel({
-      model: request.model ?? this.model,
-      safetySettings: [
-        {
-          category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-          threshold: HarmBlockThreshold.BLOCK_NONE,
-        },
-      ],
-      tools: formatToolsForGemini(request.tools),
-      ...(request.temperature !== undefined || request.maxTokens !== undefined
-        ? {
-            generationConfig: {
-              maxOutputTokens: request.maxTokens,
-              ...(request.temperature !== undefined
-                ? { temperature: request.temperature }
-                : {}),
-            },
-          }
-        : {}),
-      ...(projectMessages(request.messages).systemInstruction
-        ? {
-            systemInstruction: projectMessages(request.messages)
-              .systemInstruction,
-          }
-        : {}),
-    });
-    return model;
+
+  private tools(request: NormalizedLLMRequest): UnknownRecord[] {
+    if (request.tools.length === 0) return [];
+    return formatToolsForGemini(request.tools) as unknown as UnknownRecord[];
   }
-  private async send(
-    request: NormalizedLLMRequest,
-    stream: boolean,
-  ): Promise<unknown> {
-    const projection = projectMessages(request.messages);
-    const session = this.getModel(request).startChat({
-      history: projection.history,
-    });
-    const method = stream ? session.sendMessageStream : session.sendMessage;
-    if (!method)
-      throw new ProviderError(
-        "gemini",
-        "malformed_response",
-        "Streaming Gemini no disponible",
-        { retryable: true, safeContext: { phase: "stream" } },
-      );
-    return method.call(session, projection.current, { signal: request.signal });
-  }
+
   async complete(
     request: LLMRequest | NormalizedLLMRequest,
   ): Promise<LLMResponse> {
@@ -337,16 +224,32 @@ export class GeminiProvider implements ILLMProvider {
       });
     if (normalized.signal?.aborted)
       throw transportError(undefined, normalized.signal, "complete");
+
     try {
-      return responseToCommon(
-        await this.send(normalized, false),
-        `request-${Date.now()}`,
-      );
-    } catch (error) {
+      const projection = projectMessages(normalized.messages);
+      const response = await this.client.models.generateContent({
+        model: normalized.model ?? this.model,
+        contents: projection.contents,
+        config: {
+          maxOutputTokens: normalized.maxTokens,
+          ...(normalized.temperature !== undefined
+            ? { temperature: normalized.temperature }
+            : {}),
+          ...(projection.systemInstruction
+            ? { systemInstruction: projection.systemInstruction }
+            : {}),
+          tools: this.tools(normalized),
+          automaticFunctionCalling: { disable: true },
+          ...(normalized.signal ? { abortSignal: normalized.signal } : {}),
+        },
+      });
+      return responseToCommon(response, `request-${Date.now()}`);
+    } catch (error: unknown) {
       if (error instanceof ProviderError) throw error;
       throw transportError(error, normalized.signal, "complete");
     }
   }
+
   async *stream(
     request: LLMRequest | NormalizedLLMRequest,
   ): AsyncGenerator<LLMStreamEvent> {
@@ -365,64 +268,60 @@ export class GeminiProvider implements ILLMProvider {
       });
     if (normalized.signal?.aborted)
       throw transportError(undefined, normalized.signal, "stream");
+
     try {
-      const raw = await this.send(normalized, true);
-      const streamResult =
-        isRecord(raw) && raw.stream !== undefined ? raw : { stream: raw };
-      if (
-        !(
-          streamResult.stream &&
-          Symbol.asyncIterator in Object(streamResult.stream)
-        )
-      )
-        throw new ProviderError(
-          "gemini",
-          "malformed_response",
-          "Stream Gemini inválido",
-          { retryable: true, safeContext: { phase: "stream" } },
-        );
-      const responses: unknown[] = [];
-      const requestId = `request-${Date.now()}`;
-      const textParts: string[] = [];
+      const projection = projectMessages(normalized.messages);
+      const streamResult = await this.client.models.generateContentStream({
+        model: normalized.model ?? this.model,
+        contents: projection.contents,
+        config: {
+          maxOutputTokens: normalized.maxTokens,
+          ...(normalized.temperature !== undefined
+            ? { temperature: normalized.temperature }
+            : {}),
+          ...(projection.systemInstruction
+            ? { systemInstruction: projection.systemInstruction }
+            : {}),
+          tools: this.tools(normalized),
+          automaticFunctionCalling: { disable: true },
+          ...(normalized.signal ? { abortSignal: normalized.signal } : {}),
+        },
+      });
+      let text = "";
       const toolCalls: LLMToolCall[] = [];
-      let inputTokens = 0;
-      let outputTokens = 0;
+      let usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
       let finishReason: LLMResponse["finishReason"] = "unknown";
-      for await (const chunk of streamResult.stream as AsyncIterable<unknown>) {
-        responses.push(chunk);
+      let callIndex = 0;
+      for await (const chunk of streamResult) {
         const parsed = responseToCommon(
-          { response: chunk },
-          requestId,
-          toolCalls.length,
+          chunk,
+          `request-${Date.now()}`,
+          callIndex,
         );
         if (parsed.text) {
-          textParts.push(parsed.text);
+          text += parsed.text;
           yield { type: "text_delta", text: parsed.text };
         }
         toolCalls.push(...parsed.toolCalls);
-        inputTokens += parsed.usage.inputTokens;
-        outputTokens += parsed.usage.outputTokens;
+        callIndex = toolCalls.length;
+        usage = {
+          inputTokens: usage.inputTokens + parsed.usage.inputTokens,
+          outputTokens: usage.outputTokens + parsed.usage.outputTokens,
+          totalTokens: usage.totalTokens + parsed.usage.totalTokens,
+        };
         if (parsed.finishReason !== "unknown")
           finishReason = parsed.finishReason;
       }
-      if (responses.length === 0)
-        throw new ProviderError(
-          "gemini",
-          "malformed_response",
-          "Stream Gemini vacío",
-          { retryable: true, safeContext: { phase: "stream" } },
-        );
-      if (toolCalls.length > 0) finishReason = "tool_use";
       yield {
         type: "completed",
         response: {
-          text: textParts.join(""),
+          text,
           toolCalls,
-          usage: normalizeUsage(inputTokens, outputTokens),
-          finishReason,
+          usage,
+          finishReason: toolCalls.length ? "tool_use" : finishReason,
         },
       };
-    } catch (error) {
+    } catch (error: unknown) {
       if (error instanceof ProviderError) throw error;
       throw transportError(error, normalized.signal, "stream");
     }

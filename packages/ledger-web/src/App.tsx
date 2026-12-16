@@ -106,7 +106,7 @@ function Shell({
           </div>
         </div>
       </header>
-      <main className="mx-12 max-w-8xl px-6 py-10">{children}</main>
+      <main className="mx-6 max-w-8xl  py-4">{children}</main>
     </div>
   );
 }

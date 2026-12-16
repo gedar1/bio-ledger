@@ -7,3 +7,5 @@ allowBuilds:
   hnswlib-node: false
   protobufjs: true
   sharp: true
+minimumReleaseAgeExclude:
+  - '@google/genai@3.10.0'

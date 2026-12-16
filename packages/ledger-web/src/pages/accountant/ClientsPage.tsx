@@ -65,7 +65,7 @@ export function ClientsPage({ token }: Readonly<{ token: string }>) {
   }
 
   return (
-    <section className="flex flex-col gap-8">
+    <section id="client-page" className="flex flex-col gap-8">
       <h2 className="font-serif text-3xl">{t("clients.title")}</h2>
 
       <form

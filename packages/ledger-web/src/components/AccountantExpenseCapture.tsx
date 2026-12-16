@@ -127,7 +127,10 @@ export function AccountantExpenseCapture({
   }
 
   return (
-    <section className="rounded-lg border border-beige-deep bg-cream p-6">
+    <section
+      id="accountant-expense"
+      className="rounded-lg border border-beige-deep bg-cream p-6"
+    >
       <h3 className="font-serif text-2xl">{t("review.newForClient")}</h3>
       <p className="mt-1 text-sm text-steel">
         {action.status === "client_required"
