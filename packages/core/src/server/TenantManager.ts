@@ -50,6 +50,7 @@ export interface TenantProfile {
   description: string;
   allowedCells: string[];
   agentFile: string;
+  ontologyFile?: string;
 }
 
 export interface TenantManagerDeps {
@@ -198,22 +199,24 @@ export class TenantManager {
       metrics: this.metrics ?? undefined,
       tenantLimits: this.registry ?? undefined,
       chains: composedProfiles[profile]?.chains ?? [],
+      toolGuidance: composedProfiles[profile]?.toolGuidance ?? {},
     });
 
     const organism = new TenantOrganism(tenantId, allowedCells);
     cortex.registerOrganism(organism);
     await cortex.init();
 
-    // Inyectar contexto del agente de dominio desde archivo .md
-    if (profileConfig?.agentFile) {
-      const agentPrompt = this.loadAgentFile(profileConfig.agentFile);
-      if (agentPrompt) {
-        cortex.addHistoryMessage(cortex.getSessionId(), {
-          role: "system",
-          content: agentPrompt,
-          timestamp: Date.now(),
-        });
-      }
+    // Inyectar ontología y contexto del agente de dominio desde archivos .md.
+    const promptFiles = [profileConfig?.ontologyFile, profileConfig?.agentFile]
+      .filter((filename): filename is string => Boolean(filename))
+      .map((filename) => this.loadAgentFile(filename))
+      .filter((content): content is string => content !== null);
+    if (promptFiles.length > 0) {
+      cortex.addHistoryMessage(cortex.getSessionId(), {
+        role: "system",
+        content: promptFiles.join("\n\n"),
+        timestamp: Date.now(),
+      });
     }
 
     const tenant: TenantInfo = {

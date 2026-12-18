@@ -115,6 +115,7 @@ function applyDraftPatch(
 /** Workspace del contador: clientes, resumen, resultados estructurados y chat. */
 export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const [view, setView] = useState<ChatView | null>(null);
+  const [hasChatOutput, setHasChatOutput] = useState(false);
   const [action, setAction] = useState<AccountantExpenseAction | null>(null);
   const [assistantNotice, setAssistantNotice] = useState<string | null>(null);
   const [clearInputSignal, setClearInputSignal] = useState(0);
@@ -168,6 +169,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const handleSelectClient = useCallback((tenantId: string) => {
     setSelectedClientId(tenantId);
     setView(null);
+    setHasChatOutput(false);
     setAction(null);
     draftOverridesRef.current = null;
     setAssistantNotice(null);
@@ -181,6 +183,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
       );
       if (nextAction) {
         setView(null);
+        setHasChatOutput(true);
         setClientOverview(null);
       }
       setDraftCategories([]);
@@ -200,6 +203,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
       });
       if (nextAction) {
         setView(null);
+        setHasChatOutput(true);
         setClientOverview(null);
       }
       if (!nextAction) setDraftCategories([]);
@@ -277,12 +281,15 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
       onCreated={(message) => {
         draftOverridesRef.current = null;
         setAction(null);
+        setHasChatOutput(false);
         setAssistantNotice(message);
         setClearInputSignal((value) => value + 1);
         void loadOverview();
         void loadClientOverview(selectedClientId);
       }}
     />
+  ) : hasChatOutput ? (
+    <div className="min-h-[16rem] rounded-lg border border-dashed border-hairline-strong" />
   ) : (
     <AccountantOverviewPanel
       overview={overview}
@@ -304,6 +311,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
           onBack={() => {
             setSelectedClientId(null);
             setClientOverview(null);
+            setHasChatOutput(false);
           }}
         />
         <section
@@ -315,7 +323,11 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
         <div id="chat-accountant" className="h-full min-h-0 min-w-0">
           <ChatPanel
             token={token}
-            onView={setView}
+            onView={(nextView) => {
+              setView(nextView);
+              setHasChatOutput(true);
+              setClientOverview(null);
+            }}
             onAction={handleAction}
             assistantNotice={assistantNotice}
             draftEndpoint="accountant/expense-draft"
