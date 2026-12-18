@@ -281,6 +281,10 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
         setShowPendingExpenses(false);
         setHasChatOutput(false);
       }}
+      onChanged={() => {
+        void loadOverview();
+        void loadClientOverview(selectedClientId);
+      }}
     />
   ) : view ? (
     <ViewPanel view={view} />
