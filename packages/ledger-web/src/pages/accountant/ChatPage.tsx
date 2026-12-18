@@ -5,6 +5,7 @@ import {
   AccountantDraftControls,
   AccountantExpenseCapture,
   AccountantOverviewPanel,
+  AccountantPendingPanel,
   ChatPanel,
   ViewPanel,
 } from "@/components";
@@ -115,6 +116,7 @@ function applyDraftPatch(
 /** Workspace del contador: clientes, resumen, resultados estructurados y chat. */
 export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const [view, setView] = useState<ChatView | null>(null);
+  const [showPendingExpenses, setShowPendingExpenses] = useState(false);
   const [hasChatOutput, setHasChatOutput] = useState(false);
   const [action, setAction] = useState<AccountantExpenseAction | null>(null);
   const [assistantNotice, setAssistantNotice] = useState<string | null>(null);
@@ -168,6 +170,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
 
   const handleSelectClient = useCallback((tenantId: string) => {
     setSelectedClientId(tenantId);
+    setShowPendingExpenses(false);
     setView(null);
     setHasChatOutput(false);
     setAction(null);
@@ -178,6 +181,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const handleAction = useCallback(
     (nextAction: AccountantExpenseAction | null) => {
       draftOverridesRef.current = null;
+      setShowPendingExpenses(false);
       setAction((previous) =>
         sameExpenseAction(previous, nextAction) ? previous : nextAction,
       );
@@ -195,6 +199,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const handleDraft = useCallback(
     (nextAction: AccountantExpenseAction | null) => {
       if (!nextAction) draftOverridesRef.current = null;
+      setShowPendingExpenses(false);
       setAction((previous) => {
         const merged = mergeExpenseAction(previous, nextAction);
         return draftOverridesRef.current
@@ -269,7 +274,15 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
     void loadClientOverview(selectedClientId);
   }, [loadClientOverview, selectedClientId]);
 
-  const centerContent = view ? (
+  const centerContent = showPendingExpenses ? (
+    <AccountantPendingPanel
+      token={token}
+      onBack={() => {
+        setShowPendingExpenses(false);
+        setHasChatOutput(false);
+      }}
+    />
+  ) : view ? (
     <ViewPanel view={view} />
   ) : action && clients.length > 0 ? (
     <AccountantExpenseCapture
@@ -294,6 +307,13 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
     <AccountantOverviewPanel
       overview={overview}
       clientOverview={clientOverview}
+      onPendingClick={() => {
+        setShowPendingExpenses(true);
+        setView(null);
+        setHasChatOutput(true);
+        setAction(null);
+        setClientOverview(null);
+      }}
     />
   );
 
@@ -310,13 +330,14 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
           onSelect={handleSelectClient}
           onBack={() => {
             setSelectedClientId(null);
+            setShowPendingExpenses(false);
             setClientOverview(null);
             setHasChatOutput(false);
           }}
         />
         <section
           id={`accountant-panel-info-${selectedClientId ?? "general"}`}
-          className="min-h-0 min-w-0 overflow-y-auto"
+          className="min-h-0 min-w-0 overflow-auto"
         >
           {centerContent}
         </section>
@@ -324,6 +345,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
           <ChatPanel
             token={token}
             onView={(nextView) => {
+              setShowPendingExpenses(false);
               setView(nextView);
               setHasChatOutput(true);
               setClientOverview(null);
