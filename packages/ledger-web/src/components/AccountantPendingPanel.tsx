@@ -30,10 +30,14 @@ function formFromExpense(expense: AccountantPendingExpense): EditForm {
 
 export function AccountantPendingPanel({
   token,
+  tenantId,
+  clientName,
   onBack,
   onChanged,
 }: Readonly<{
   token: string;
+  tenantId?: string | null;
+  clientName?: string | null;
   onBack: () => void;
   onChanged?: () => void;
 }>) {
@@ -55,7 +59,7 @@ export function AccountantPendingPanel({
     try {
       const next = await apiPost<AccountantPendingExpenses>(
         "accountant/pending-expenses",
-        {},
+        { ...(tenantId ? { tenant_id: tenantId } : {}) },
         token,
       );
       setData(next);
@@ -68,7 +72,7 @@ export function AccountantPendingPanel({
     let cancelled = false;
     void apiPost<AccountantPendingExpenses>(
       "accountant/pending-expenses",
-      {},
+      { ...(tenantId ? { tenant_id: tenantId } : {}) },
       token,
     )
       .then((next) => {
@@ -80,7 +84,7 @@ export function AccountantPendingPanel({
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [tenantId, token]);
 
   function selectExpense(expense: AccountantPendingExpense) {
     setSelected(expense);
@@ -198,7 +202,9 @@ export function AccountantPendingPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-serif text-2xl">
-            {t("chat.viewPendingAllTitle")}
+            {tenantId
+              ? `${t("chat.viewPendingTitle")} · ${clientName ?? tenantId}`
+              : t("chat.viewPendingAllTitle")}
           </h3>
           <p className="mt-1 text-sm text-steel">
             {t("expenses.status.PENDIENTE")} · {data.count} ·{" "}
@@ -221,12 +227,16 @@ export function AccountantPendingPanel({
         <p className="text-sm text-steel">{t("expenses.empty")}</p>
       ) : (
         <div className="soft-scroll min-h-0 min-w-0 flex-1 overflow-auto rounded-lg border border-hairline-soft">
-          <table className="min-w-[820px] w-full text-left text-sm">
+          <table
+            className={`${tenantId ? "min-w-[680px]" : "min-w-[820px]"} w-full text-left text-sm`}
+          >
             <thead className="bg-surface text-steel">
               <tr>
-                <th className="whitespace-nowrap px-3 py-2">
-                  {t("clients.displayName")}
-                </th>
+                {!tenantId && (
+                  <th className="whitespace-nowrap px-3 py-2">
+                    {t("clients.displayName")}
+                  </th>
+                )}
                 <th className="whitespace-nowrap px-3 py-2">
                   {t("expenses.date")}
                 </th>
@@ -250,9 +260,11 @@ export function AccountantPendingPanel({
                   key={`${expense.tenant_id}:${expense.id}`}
                   className={`border-t border-hairline-soft ${selected?.id === expense.id && selected.tenant_id === expense.tenant_id ? "bg-cream" : ""}`}
                 >
-                  <td className="whitespace-nowrap px-3 py-2 font-medium">
-                    {expense.display_name}
-                  </td>
+                  {!tenantId && (
+                    <td className="whitespace-nowrap px-3 py-2 font-medium">
+                      {expense.display_name}
+                    </td>
+                  )}
                   <td className="whitespace-nowrap px-3 py-2">
                     {expense.fecha}
                   </td>

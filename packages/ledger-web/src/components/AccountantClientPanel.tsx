@@ -49,8 +49,8 @@ export function AccountantClientPanel({
                 }`}
               >
                 <button
-                  key={client.tenant_id}
                   type="button"
+                  onClick={() => onSelect(client.tenant_id)}
                   className="flex flex-row items-center justify-between"
                 >
                   <div className="flex items-center justify-center gap-2">
