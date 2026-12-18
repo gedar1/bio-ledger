@@ -42,13 +42,30 @@ export function AccountantOverviewPanel({
           />
         </div>
         <div className="flex flex-row gap-4 items-center flex-wrap rounded-lg border-2 border-gray-200 p-5">
-          <Stat
-            label={t("expenses.status.PENDIENTE")}
-            value={`${selected.pending_count} · ${eur(selected.pending_cents)}`}
-            tone="warning"
-            iconSrc={circle_dashed_check}
-            size="w-5 h-5"
-          />
+          {onPendingClick ? (
+            <button
+              type="button"
+              onClick={onPendingClick}
+              aria-label={t("chat.viewPendingTitle")}
+              className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <Stat
+                label={t("expenses.status.PENDIENTE")}
+                value={`${selected.pending_count} · ${eur(selected.pending_cents)}`}
+                tone="warning"
+                iconSrc={circle_dashed_check}
+                size="w-5 h-5"
+              />
+            </button>
+          ) : (
+            <Stat
+              label={t("expenses.status.PENDIENTE")}
+              value={`${selected.pending_count} · ${eur(selected.pending_cents)}`}
+              tone="warning"
+              iconSrc={circle_dashed_check}
+              size="w-5 h-5"
+            />
+          )}
           <Stat
             label={t("statement.approvedTotal")}
             value={eur(selected.approved_current_month_cents)}

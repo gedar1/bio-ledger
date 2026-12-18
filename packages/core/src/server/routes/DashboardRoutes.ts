@@ -385,7 +385,21 @@ export function setupDashboardRoutes(
       };
     }
     const clients = tenantAuthService.clientsOwnedBy(claims.account_id);
-    return accountantOverview.getPendingExpenses(clients);
+    const requestedTenantId =
+      typeof body === "object" && body !== null && "tenant_id" in body
+        ? (body as { tenant_id?: unknown }).tenant_id
+        : undefined;
+    const scopedClients =
+      typeof requestedTenantId === "string"
+        ? clients.filter((client) => client.tenant_id === requestedTenantId)
+        : clients;
+    if (typeof requestedTenantId === "string" && scopedClients.length === 0) {
+      return {
+        error: "Cliente no pertenece a esta cuenta",
+        code: "TENANT_NOT_FOUND",
+      };
+    }
+    return accountantOverview.getPendingExpenses(scopedClients);
   });
 
   health.registerData("accountant/client-overview", async (body?: any) => {

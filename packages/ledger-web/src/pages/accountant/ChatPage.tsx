@@ -277,6 +277,11 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const centerContent = showPendingExpenses ? (
     <AccountantPendingPanel
       token={token}
+      tenantId={selectedClientId}
+      clientName={
+        clients.find((client) => client.tenant_id === selectedClientId)
+          ?.display_name
+      }
       onBack={() => {
         setShowPendingExpenses(false);
         setHasChatOutput(false);
