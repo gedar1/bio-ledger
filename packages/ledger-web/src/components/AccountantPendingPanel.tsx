@@ -32,12 +32,14 @@ export function AccountantPendingPanel({
   token,
   tenantId,
   clientName,
+  withoutSupportOnly = false,
   onBack,
   onChanged,
 }: Readonly<{
   token: string;
   tenantId?: string | null;
   clientName?: string | null;
+  withoutSupportOnly?: boolean;
   onBack: () => void;
   onChanged?: () => void;
 }>) {
@@ -59,7 +61,10 @@ export function AccountantPendingPanel({
     try {
       const next = await apiPost<AccountantPendingExpenses>(
         "accountant/pending-expenses",
-        { ...(tenantId ? { tenant_id: tenantId } : {}) },
+        {
+          ...(tenantId ? { tenant_id: tenantId } : {}),
+          ...(withoutSupportOnly ? { without_support: true } : {}),
+        },
         token,
       );
       setData(next);
@@ -84,7 +89,7 @@ export function AccountantPendingPanel({
     return () => {
       cancelled = true;
     };
-  }, [tenantId, token]);
+  }, [tenantId, token, withoutSupportOnly]);
 
   function selectExpense(expense: AccountantPendingExpense) {
     setSelected(expense);
@@ -202,13 +207,17 @@ export function AccountantPendingPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-serif text-2xl">
-            {tenantId
-              ? `${t("chat.viewPendingTitle")} · ${clientName ?? tenantId}`
-              : t("chat.viewPendingAllTitle")}
+            {withoutSupportOnly
+              ? t("chat.viewPendingNoSupportTitle")
+              : tenantId
+                ? `${t("chat.viewPendingTitle")} · ${clientName ?? tenantId}`
+                : t("chat.viewPendingAllTitle")}
           </h3>
           <p className="mt-1 text-sm text-steel">
-            {t("expenses.status.PENDIENTE")} · {data.count} ·{" "}
-            {eur(data.total_cents)}
+            {withoutSupportOnly
+              ? t("statement.pendingNoSupport")
+              : t("expenses.status.PENDIENTE")}{" "}
+            · {data.count} · {eur(data.total_cents)}
           </p>
         </div>
         <button
@@ -435,9 +444,14 @@ export function AccountantPendingPanel({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !selected.con_soporte}
+                  title={
+                    selected.con_soporte
+                      ? undefined
+                      : t("statement.pendingNoSupport")
+                  }
                   onClick={() => void decide("APROBADO")}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary disabled:opacity-50"
+                  className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t("review.approve")}
                 </button>

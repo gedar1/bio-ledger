@@ -117,6 +117,7 @@ function applyDraftPatch(
 export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const [view, setView] = useState<ChatView | null>(null);
   const [showPendingExpenses, setShowPendingExpenses] = useState(false);
+  const [pendingWithoutSupport, setPendingWithoutSupport] = useState(false);
   const [hasChatOutput, setHasChatOutput] = useState(false);
   const [action, setAction] = useState<AccountantExpenseAction | null>(null);
   const [assistantNotice, setAssistantNotice] = useState<string | null>(null);
@@ -171,6 +172,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const handleSelectClient = useCallback((tenantId: string) => {
     setSelectedClientId(tenantId);
     setShowPendingExpenses(false);
+    setPendingWithoutSupport(false);
     setView(null);
     setHasChatOutput(false);
     setAction(null);
@@ -282,8 +284,10 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
         clients.find((client) => client.tenant_id === selectedClientId)
           ?.display_name
       }
+      withoutSupportOnly={pendingWithoutSupport}
       onBack={() => {
         setShowPendingExpenses(false);
+        setPendingWithoutSupport(false);
         setHasChatOutput(false);
       }}
       onChanged={() => {
@@ -317,6 +321,15 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
       overview={overview}
       clientOverview={clientOverview}
       onPendingClick={() => {
+        setPendingWithoutSupport(false);
+        setShowPendingExpenses(true);
+        setView(null);
+        setHasChatOutput(true);
+        setAction(null);
+        setClientOverview(null);
+      }}
+      onWithoutSupportClick={() => {
+        setPendingWithoutSupport(true);
         setShowPendingExpenses(true);
         setView(null);
         setHasChatOutput(true);
