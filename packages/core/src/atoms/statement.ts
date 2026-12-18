@@ -43,6 +43,13 @@ export function parsePeriod(periodo: string): StatementPeriod | null {
   return null;
 }
 
+export function parseYear(year: string): StatementPeriod | null {
+  if (!/^\d{4}$/.test(year)) return null;
+  const desde = `${year}-01-01`;
+  const hasta = `${year}-12-31`;
+  return { periodo: year, desde, hasta };
+}
+
 /** Separa el BTW de un total con IVA incluido. */
 export function splitBtw(
   grossCents: number,

@@ -309,24 +309,70 @@ describe("consulta pendiente: límite de intentos", () => {
 });
 
 describe("cadena con varios datos", () => {
-  const cliente = { name: "cliente", extractor: "cliente", ask: "¿Qué cliente?", optional: false };
-  const periodo = { name: "periodo", extractor: "periodo", ask: "¿Qué periodo?", optional: false };
-  const estado = { name: "estado", extractor: "estado", ask: "¿Qué estado?", optional: true };
-  const contexto = { clientes: [{ tenant_id: "cliente-vivo", display_name: "Cliente vivo" }] };
+  const cliente = {
+    name: "cliente",
+    extractor: "cliente",
+    ask: "¿Qué cliente?",
+    optional: false,
+  };
+  const periodo = {
+    name: "periodo",
+    extractor: "periodo",
+    ask: "¿Qué periodo?",
+    optional: false,
+  };
+  const anio = {
+    name: "anio",
+    extractor: "anio",
+    ask: "¿Quieres el balance del año {currentYear} o de otro año? Responde sí para usarlo o indica otro año.",
+    optional: false,
+  };
+  const estado = {
+    name: "estado",
+    extractor: "estado",
+    ask: "¿Qué estado?",
+    optional: true,
+  };
+  const contexto = {
+    clientes: [{ tenant_id: "cliente-vivo", display_name: "Cliente vivo" }],
+  };
 
   /** Cortex con el paso de la cadena espiado: se observan los datos que llegan al paso. */
   function cortexWith(chain: Record<string, unknown>) {
     const pendingChains = new DefaultPendingChainStore();
-    const cortex = new UnifiedCortex({ providers: new Map(), reflexExecutor: reflexExecutor(), chains: [chain as never], pendingChains });
+    const cortex = new UnifiedCortex({
+      providers: new Map(),
+      reflexExecutor: reflexExecutor(),
+      chains: [chain as never],
+      pendingChains,
+    });
     cortex.setExtractorContext(contexto);
-    const runSteps = vi.spyOn(cortex as never as { runChainSteps: (...a: unknown[]) => Promise<string> }, "runChainSteps").mockResolvedValue("ok");
+    const runSteps = vi
+      .spyOn(
+        cortex as never as {
+          runChainSteps: (...a: unknown[]) => Promise<string>;
+        },
+        "runChainSteps",
+      )
+      .mockResolvedValue("ok");
     return { cortex, pendingChains, runSteps };
   }
 
   it("pide el periodo después del cliente y ejecuta cuando ya tiene los dos", async () => {
-    const chain = { id: "consulta-cliente-periodo", description: "prueba", requires: [cliente, periodo], setup: [], steps: [], respond: "tool" };
+    const chain = {
+      id: "consulta-cliente-periodo",
+      description: "prueba",
+      requires: [cliente, periodo],
+      setup: [],
+      steps: [],
+      respond: "tool",
+    };
     const { cortex, pendingChains, runSteps } = cortexWith(chain);
-    const lastAssistant = () => cortex.getHistory().filter((e) => e.role === "assistant").pop()?.content;
+    const lastAssistant = () =>
+      cortex
+        .getHistory()
+        .filter((e) => e.role === "assistant")
+        .pop()?.content;
     pendingChains.set(cortex.getSessionId(), chain.id, { missing: "cliente" });
 
     await cortex.chat("cliente-vivo");
@@ -334,11 +380,97 @@ describe("cadena con varios datos", () => {
     expect(runSteps).not.toHaveBeenCalled();
 
     await cortex.chat("2026-03");
-    expect(runSteps).toHaveBeenCalledWith(chain, { cliente: "cliente-vivo", periodo: "2026-03" });
+    expect(runSteps).toHaveBeenCalledWith(chain, {
+      cliente: "cliente-vivo",
+      periodo: "2026-03",
+    });
+  });
+
+  it("pregunta por el año actual sin inventarlo cuando falta el año anual", async () => {
+    const chain = {
+      id: "consulta-cliente-anual",
+      description: "prueba",
+      requires: [cliente, anio],
+      setup: [],
+      steps: [],
+      respond: "tool",
+    };
+    const { cortex, pendingChains, runSteps } = cortexWith(chain);
+    const lastAssistant = () =>
+      cortex
+        .getHistory()
+        .filter((e) => e.role === "assistant")
+        .pop()?.content;
+    pendingChains.set(cortex.getSessionId(), chain.id, { missing: "cliente" });
+
+    await cortex.chat("cliente-vivo");
+
+    expect(lastAssistant()).toBe(
+      `¿Quieres el balance del año ${new Date().getFullYear()} o de otro año? Responde sí para usarlo o indica otro año.`,
+    );
+    expect(runSteps).not.toHaveBeenCalled();
+    expect(pendingChains.get(cortex.getSessionId())?.missing).toBe("anio");
+
+    await cortex.chat("sí");
+
+    expect(runSteps).toHaveBeenCalledWith(chain, {
+      cliente: "cliente-vivo",
+      anio: String(new Date().getFullYear()),
+    });
+  });
+
+  it("crea una cadena pendiente cuando el LLM inventa el año", () => {
+    const chain = {
+      id: "consulta-cliente-anual-guardada",
+      description: "prueba",
+      requires: [cliente, anio],
+      setup: [],
+      steps: [
+        {
+          cell: "ledger_contador",
+          tool: "get_client_annual_statement",
+          args: {
+            tenantId: "$requires.cliente",
+            year: "$requires.anio",
+          },
+        },
+      ],
+      respond: "tool",
+    };
+    const { cortex, pendingChains } = cortexWith(chain);
+    cortex.trackInput("balance de gastos de cliente-vivo");
+    const prepare = (
+      cortex as unknown as {
+        prepareTemporalToolCalls: (calls: readonly unknown[]) => string | null;
+      }
+    ).prepareTemporalToolCalls;
+
+    const question = prepare.call(cortex, [
+      {
+        name: "get_client_annual_statement",
+        arguments: { year: "2024" },
+      },
+    ]);
+
+    expect(question).toBe(
+      `¿Quieres el balance del año ${new Date().getFullYear()} o de otro año? Responde sí para usarlo o indica otro año.`,
+    );
+    expect(pendingChains.get(cortex.getSessionId())).toMatchObject({
+      chainId: chain.id,
+      values: { cliente: "cliente-vivo" },
+      missing: "anio",
+    });
   });
 
   it("un dato opcional que no llega no se pregunta y el paso recibe ese dato como undefined", async () => {
-    const chain = { id: "consulta-cliente-estado", description: "prueba", requires: [cliente, estado], setup: [], steps: [], respond: "tool" };
+    const chain = {
+      id: "consulta-cliente-estado",
+      description: "prueba",
+      requires: [cliente, estado],
+      setup: [],
+      steps: [],
+      respond: "tool",
+    };
     const { cortex, pendingChains, runSteps } = cortexWith(chain);
     pendingChains.set(cortex.getSessionId(), chain.id, { missing: "cliente" });
 

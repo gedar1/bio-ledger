@@ -20,7 +20,11 @@
       "tools": [
         "list_pending_expenses",
         "list_client_expenses",
-        "get_client_statement"
+        "get_client_statement",
+        "get_client_annual_statement",
+        "get_client_monthly_totals",
+        "get_client_category_totals",
+        "get_client_largest_expense"
       ]
     }
   ]

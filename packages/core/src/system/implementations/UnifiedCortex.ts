@@ -59,6 +59,7 @@ import {
 import type { ChainDefinition } from "../../config/chainSchema.js";
 import { runChain, type ChainPort } from "../chainRunner.js";
 import { extractToolText } from "../../atoms/chainResponse.js";
+import { findTemporalToolIssue } from "../../atoms/temporalToolGuard.js";
 import { DefaultPendingChainStore } from "../strategies/DefaultPendingChainStore.js";
 import type { IPendingChainStore } from "../strategies/IPendingChainStore.js";
 
@@ -79,6 +80,7 @@ export interface UnifiedCortexOptions extends OrchestratorOptions {
   readonly singleProvider?: boolean;
   readonly pendingChains?: IPendingChainStore;
   readonly chains?: readonly ChainDefinition[];
+  readonly toolGuidance?: Readonly<Record<string, string>>;
 }
 
 interface StreamResult {
@@ -106,12 +108,14 @@ export class UnifiedCortex extends BaseOrchestrator {
   private pendingConfig: LLMProviderConfig | null = null;
   private readonly pendingChains: IPendingChainStore;
   private readonly chains: readonly ChainDefinition[];
+  private readonly toolGuidance: Readonly<Record<string, string>>;
 
   constructor(options: UnifiedCortexOptions = {}) {
     super(options);
     this.pendingChains =
       options.pendingChains ?? new DefaultPendingChainStore();
     this.chains = options.chains ?? [];
+    this.toolGuidance = options.toolGuidance ?? {};
     this.tenantId = options.tenantId ?? null;
     this.metrics = options.metrics ?? null;
     this.tenantLimits = options.tenantLimits ?? null;
@@ -261,6 +265,7 @@ export class UnifiedCortex extends BaseOrchestrator {
     signal?: AbortSignal,
   ): Promise<string> {
     const cleanText = userMessage.replace(/^\/(claude|gemini|nvidia)\s*/i, "");
+    this.clearCurrentView();
     const sessionId = this.getSessionId();
 
     // Ejecución pendiente: el mensaje actual responde al dato que la cadena necesitaba.
@@ -291,7 +296,10 @@ export class UnifiedCortex extends BaseOrchestrator {
           missing: result.requirement.name,
           attempts: 0,
         });
-        return this.replyAssistant(result.requirement.ask, streaming);
+        return this.replyAssistant(
+          this.formatRequirementAsk(result.requirement.ask),
+          streaming,
+        );
       }
       // La respuesta no sirvió para el dato que se pidió. Con `retry`, se vuelve a preguntar
       // hasta MAX_PENDING_ATTEMPTS respuestas fallidas; sin él, la consulta se descarta.
@@ -307,7 +315,7 @@ export class UnifiedCortex extends BaseOrchestrator {
         missing: result.requirement.name,
         attempts,
       });
-      return this.replyAssistant(retry, streaming);
+      return this.replyAssistant(this.formatRequirementAsk(retry), streaming);
     }
 
     this.trackInput(cleanText);
@@ -316,6 +324,7 @@ export class UnifiedCortex extends BaseOrchestrator {
       const chain = this.findChain(match.record.sequence, cleanText);
       if (chain) return this.handleChain(chain, cleanText, streaming);
     }
+    this.addToolGuidance(match?.record.sequence);
     if (match?.mode === "hint") {
       this.addHistoryMessage(this.getSessionId(), {
         role: "system",
@@ -360,6 +369,12 @@ export class UnifiedCortex extends BaseOrchestrator {
             : response.text;
         }
 
+        const temporalClarification = this.prepareTemporalToolCalls(
+          response.toolCalls,
+        );
+        if (temporalClarification) {
+          return this.replyAssistant(temporalClarification, streaming);
+        }
         this.addAssistant(response);
         await this.executeToolCalls(response.toolCalls, () => {
           effectsStarted = true;
@@ -382,6 +397,12 @@ export class UnifiedCortex extends BaseOrchestrator {
             return streaming
               ? nextStream!.deltas.join("") || next.text
               : next.text;
+          }
+          const temporalClarification = this.prepareTemporalToolCalls(
+            next.toolCalls,
+          );
+          if (temporalClarification) {
+            return this.replyAssistant(temporalClarification, streaming);
           }
           this.addAssistant(next);
           await this.executeToolCalls(next.toolCalls, () => {
@@ -538,6 +559,25 @@ export class UnifiedCortex extends BaseOrchestrator {
     return streaming ? content : "";
   }
 
+  /** Agrega contratos estáticos solo para las tools que Jev sugirió en este turno. */
+  private addToolGuidance(sequence?: string): void {
+    if (!sequence) return;
+    const names = sequenceKey(sequence).split("→").filter(Boolean);
+    const guidance = names
+      .map((name) => this.toolGuidance[name])
+      .filter((value): value is string => Boolean(value));
+    if (!guidance.length) return;
+    this.addHistoryMessage(this.getSessionId(), {
+      role: "system",
+      content: `[Contratos de herramientas para este turno]\n${guidance.map((text) => `- ${text}`).join("\n")}`,
+      timestamp: Date.now(),
+    });
+  }
+
+  private formatRequirementAsk(ask: string): string {
+    return ask.replace(/\{currentYear\}/g, String(new Date().getFullYear()));
+  }
+
   /** Cadena del perfil que coincide con la secuencia de Jev y cuyas células están permitidas. */
   /**
    * Cadena del perfil que coincide con la secuencia de Jev, cuyas células están permitidas
@@ -593,7 +633,10 @@ export class UnifiedCortex extends BaseOrchestrator {
       missing: result.requirement.name,
       attempts,
     });
-    return this.replyAssistant(result.requirement.ask, streaming);
+    return this.replyAssistant(
+      this.formatRequirementAsk(result.requirement.ask),
+      streaming,
+    );
   }
 
   /** Ejecuta los pasos de la cadena. Los errores se devuelven como texto. */
@@ -671,6 +714,96 @@ export class UnifiedCortex extends BaseOrchestrator {
     });
     this._mutatedTypes.add(route.cellType);
     return true;
+  }
+
+  private prepareTemporalToolCalls(
+    calls: readonly LLMToolCall[],
+  ): string | null {
+    for (const call of calls) {
+      const temporalIssue = findTemporalToolIssue(
+        call.arguments,
+        this._currentUserInput,
+      );
+      if (!temporalIssue) continue;
+
+      this.log.warn(
+        "Llamada temporal bloqueada: falta respaldo en el mensaje",
+        {
+          tool: call.name,
+          argument: temporalIssue.argument,
+        },
+      );
+      return this.startTemporalPending(
+        call.name,
+        call.arguments,
+        temporalIssue.argument,
+        temporalIssue.message,
+      );
+    }
+    return null;
+  }
+
+  /**
+   * Reanuda la cadena de un único tool cuando el LLM intentó inventar el dato
+   * temporal. Así una respuesta como "sí" puede completar el año actual por
+   * medio del extractor de la cadena, en vez de volver al modelo sin estado.
+   */
+  private startTemporalPending(
+    toolName: string,
+    args: Readonly<Record<string, unknown>>,
+    temporalArgument: "year" | "periodo",
+    fallbackQuestion: string,
+  ): string {
+    const chain = this.chains.find(
+      (candidate) =>
+        candidate.steps.length === 1 && candidate.steps[0].tool === toolName,
+    );
+    const step = chain?.steps[0];
+    if (!chain || !step) return fallbackQuestion;
+
+    const argumentFor = (requirementName: string): string | undefined =>
+      Object.entries(step.args).find(
+        ([, value]) => value === `$requires.${requirementName}`,
+      )?.[0];
+    const temporalRequirement = chain.requires.find(
+      (requirement) =>
+        argumentFor(requirement.name) === temporalArgument &&
+        !requirement.optional,
+    );
+    if (!temporalRequirement) return fallbackQuestion;
+
+    const values: Record<string, string | undefined> = {};
+    for (const requirement of chain.requires) {
+      const argumentName = argumentFor(requirement.name);
+      const value = argumentName ? args[argumentName] : undefined;
+      if (
+        argumentName &&
+        argumentName !== temporalArgument &&
+        typeof value === "string"
+      ) {
+        values[requirement.name] = value;
+        continue;
+      }
+      if (argumentName && argumentName !== temporalArgument) {
+        const extracted = EXTRACTORS[requirement.extractor](
+          this._currentUserInput,
+          this.extractorContext,
+        );
+        if (extracted !== null) values[requirement.name] = extracted;
+      }
+    }
+
+    const missing =
+      chain.requires.find(
+        (requirement) =>
+          !requirement.optional && values[requirement.name] === undefined,
+      ) ?? temporalRequirement;
+    this.pendingChains.set(this.getSessionId(), chain.id, {
+      values,
+      missing: missing.name,
+      attempts: 0,
+    });
+    return this.formatRequirementAsk(missing.ask);
   }
 
   private async executeToolCalls(

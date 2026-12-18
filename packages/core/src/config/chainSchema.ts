@@ -23,6 +23,7 @@ export const EXTRACTOR_NAMES = [
   "url",
   "text",
   "periodo",
+  "anio",
   "estado",
   "cliente",
 ] as const;
@@ -37,7 +38,7 @@ export const ChainStepSchema = z.object({
 export const ChainRequirementSchema = z.object({
   name: z.string().regex(/^[a-z_]+$/, "name: solo minúsculas y guion bajo"),
   extractor: z.enum(EXTRACTOR_NAMES),
-  /** Pregunta que se hace al usuario cuando el mensaje no trae el dato. */
+  /** Pregunta que se hace al usuario cuando el mensaje no trae el dato. `{currentYear}` se resuelve con el año del servidor. */
   ask: z.string().min(1),
   /**
    * Mensaje cuando la respuesta a `ask` no sirve (por ejemplo, un cliente que no existe).

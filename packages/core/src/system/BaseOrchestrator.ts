@@ -87,7 +87,7 @@ export abstract class BaseOrchestrator implements IOrchestrator {
   }
 
   // Clientes de la cuenta para las herramientas de cuenta: DESACTIVADO con la herramienta de todos los clientes.
-/*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
+  /*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
   private _accountClients: readonly {
     tenant_id: string;
     display_name: string;
@@ -250,6 +250,11 @@ export abstract class BaseOrchestrator implements IOrchestrator {
     return this._lastView;
   }
 
+  /** Limpia la vista anterior antes de procesar un nuevo turno. */
+  public clearCurrentView(): void {
+    this._lastView = null;
+  }
+
   public async executeAction(name: string, args: any): Promise<string> {
     const tenantId =
       typeof args?.tenantId === "string" ? args.tenantId : undefined;
@@ -260,7 +265,7 @@ export abstract class BaseOrchestrator implements IOrchestrator {
 
     // Las herramientas de cuenta reciben la lista de clientes del servidor; los argumentos del
     // modelo para ese campo se descartan.
-/*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
+    /*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
     if (ACCOUNT_WIDE_TOOLS.has(name)) {
       args = { ...(args ?? {}), clientes: this._accountClients };
     }
