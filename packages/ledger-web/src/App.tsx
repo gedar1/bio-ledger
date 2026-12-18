@@ -27,6 +27,7 @@ import {
   ReviewPage,
   StatementPage,
 } from "./pages";
+import { DeveloperTools } from "./features/developer";
 import "./App.css";
 
 function Shell({
@@ -204,51 +205,60 @@ export default function App() {
   const location = useLocation();
   const session = loadSession();
   return (
-    <Routes location={location}>
-      <Route path="/login" element={<LoginPage />} />
-      <Route
-        path="/contador/clientes"
-        element={<AccountantRoute session={session} />}
-      />
-      <Route
-        path="/contador/clientes/:tenantId"
-        element={<AccountantReviewRoute session={session} />}
-      />
-      <Route
-        path="/cliente/gastos"
-        element={<ClientRoute session={session} />}
-      />
-      <Route
-        path="/cliente/estado"
-        element={<ClientStatementRoute session={session} />}
-      />
-      <Route
-        path="/cliente/chat"
-        element={<ClientChatRoute session={session} />}
-      />
-      <Route
-        path="/contador/clientes/:tenantId/estado"
-        element={<AccountantStatementRoute session={session} />}
-      />
-      <Route
-        path="/contador/asistente"
-        element={<AccountantChatRoute session={session} />}
-      />
-      <Route
-        path="*"
-        element={
-          <Navigate
-            to={
-              session
-                ? session.role === "accountant"
-                  ? "/contador/clientes"
-                  : "/cliente/gastos"
-                : "/login"
-            }
-            replace
-          />
-        }
-      />
-    </Routes>
+    <>
+      <Routes location={location}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/contador/clientes"
+          element={<AccountantRoute session={session} />}
+        />
+        <Route
+          path="/contador/clientes/:tenantId"
+          element={<AccountantReviewRoute session={session} />}
+        />
+        <Route
+          path="/cliente/gastos"
+          element={<ClientRoute session={session} />}
+        />
+        <Route
+          path="/cliente/estado"
+          element={<ClientStatementRoute session={session} />}
+        />
+        <Route
+          path="/cliente/chat"
+          element={<ClientChatRoute session={session} />}
+        />
+        <Route
+          path="/contador/clientes/:tenantId/estado"
+          element={<AccountantStatementRoute session={session} />}
+        />
+        <Route
+          path="/contador/asistente"
+          element={<AccountantChatRoute session={session} />}
+        />
+        <Route
+          path="*"
+          element={
+            <Navigate
+              to={
+                session
+                  ? session.role === "accountant"
+                    ? "/contador/clientes"
+                    : "/cliente/gastos"
+                  : "/login"
+              }
+              replace
+            />
+          }
+        />
+      </Routes>
+      {session ? (
+        <DeveloperTools
+          initialProfile={
+            session.role === "client" ? "ledger-cliente" : "ledger-contador"
+          }
+        />
+      ) : null}
+    </>
   );
 }

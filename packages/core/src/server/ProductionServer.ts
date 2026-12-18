@@ -17,7 +17,7 @@ import { ReplServer } from "./ReplServer.js";
 import { Scheduler } from "../infrastructure/Scheduler.js";
 import { PerfMonitor } from "../infrastructure/PerfMonitor.js";
 import { ReflexMolecule } from "../molecules/ReflexMolecule.js";
-import { LogBuffer } from "./LogBuffer.js";
+import { LogBuffer, extractMetadata } from "./LogBuffer.js";
 import { handleLogSSE } from "./routes/LogRoutes.js";
 import { registerAllRoutes } from "./RouteRegistry.js";
 import { SettingsManager } from "./SettingsManager.js";
@@ -92,7 +92,7 @@ async function main() {
         | "error",
       component: (logObj.component as string) || "unknown",
       message: (logObj.msg as string) || "",
-      metadata: undefined,
+      metadata: extractMetadata(logObj),
     });
   });
 
@@ -265,6 +265,13 @@ async function main() {
   health.registerSSEHandler("logs/stream", (req, res) => {
     handleLogSSE(req, res, logBuffer);
   });
+
+  // Las herramientas de desarrollo solo existen fuera de producción.
+  if (process.env.NODE_ENV !== "production") {
+    health.registerSSEHandler("dev/logs/stream", (req, res) => {
+      handleLogSSE(req, res, logBuffer);
+    });
+  }
 
   health.registerStreamHandler((tenantId, message, signal) =>
     tenantManager.chatStream(tenantId, message, signal),
