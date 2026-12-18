@@ -102,7 +102,7 @@ export const logger = pino({
  * // En producción emite: { component: "CellServer", traceId: "abc123", spanId: "def456", ... }
  */
 export function createLogger(component: string): PinoLoggerAdapter {
-  return new PinoLoggerAdapter(logger.child({ component }));
+  return new PinoLoggerAdapter(logger.child({ component }), component);
 }
 
 // Re-exporta context de OTel para uso en componentes que necesiten propagación manual

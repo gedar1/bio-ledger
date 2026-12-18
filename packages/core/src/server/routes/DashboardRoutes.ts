@@ -21,10 +21,31 @@ import { hasExpenseRegistrationIntent } from "../../atoms/expenseExtraction.js";
 import { buildAccountantExpenseAction } from "../../atoms/accountantExpenseAction.js";
 import { extractExpenseDraft } from "../../system/expenseExtraction.js";
 import {
+  getLedgerJevCatalog,
+  runLedgerJevEvaluation,
+  runLedgerJevQuestion,
+} from "../../system/ledgerJevEvaluation.js";
+import {
   getDeploymentMode,
   getSingleTenantId,
 } from "../../config/deploymentMode.js";
 
+const DevJevEvaluationInputSchema = z.object({
+  profile: z
+    .enum(["ledger-contador", "ledger-cliente"])
+    .default("ledger-contador"),
+  message: z.string().trim().min(1).max(2000).optional(),
+  catalogOverrides: z.record(z.string().min(1).max(4000)).default({}),
+  catalogAdditions: z
+    .array(
+      z.object({
+        name: z.string().regex(/^[a-z][a-z0-9_]{1,63}$/),
+        description: z.string().trim().min(1).max(4000),
+      }),
+    )
+    .max(1)
+    .default([]),
+});
 const ExpenseDraftInputSchema = z.object({
   message: z.string().trim().min(1),
   categories: z
@@ -238,6 +259,45 @@ export function setupDashboardRoutes(
       };
     } catch (error: any) {
       return { error: error.message };
+    }
+  });
+
+  health.registerData("dev/jev-catalog", async (body?: unknown) => {
+    if (process.env.NODE_ENV === "production") {
+      return { error: "Developer tools disabled in production" };
+    }
+    const profile = z
+      .enum(["ledger-contador", "ledger-cliente"])
+      .parse(
+        (body as { profile?: unknown } | undefined)?.profile ??
+          "ledger-contador",
+      );
+    return { catalog: getLedgerJevCatalog(profile) };
+  });
+
+  health.registerData("dev/jev-evaluation", async (body?: unknown) => {
+    if (process.env.NODE_ENV === "production") {
+      return { error: "Developer tools disabled in production" };
+    }
+    try {
+      const input = DevJevEvaluationInputSchema.parse(body ?? {});
+      if (input.message) {
+        return await runLedgerJevQuestion(
+          input.message,
+          input.catalogOverrides,
+          input.profile,
+          input.catalogAdditions,
+        );
+      }
+      return await runLedgerJevEvaluation(
+        input.catalogOverrides,
+        input.profile,
+        input.catalogAdditions,
+      );
+    } catch (error: unknown) {
+      return {
+        error: error instanceof Error ? error.message : "Jev evaluation failed",
+      };
     }
   });
 
