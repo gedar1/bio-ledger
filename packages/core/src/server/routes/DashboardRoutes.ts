@@ -362,6 +362,32 @@ export function setupDashboardRoutes(
     return { overview: await accountantOverview.getOverview(clients) };
   });
 
+  health.registerData("accountant/pending-expenses", async (body?: unknown) => {
+    const header =
+      typeof body === "object" && body !== null && "_authHeader" in body
+        ? (body as { _authHeader?: unknown })._authHeader
+        : undefined;
+    if (
+      !tenantAuthService ||
+      typeof header !== "string" ||
+      !header.startsWith("Bearer ")
+    ) {
+      return {
+        error: "Token de contador no válido",
+        code: "AUTH_INVALID_TOKEN",
+      };
+    }
+    const claims = AccountantAuthService.verifyToken(header.slice(7));
+    if (!claims) {
+      return {
+        error: "Token de contador no válido",
+        code: "AUTH_INVALID_TOKEN",
+      };
+    }
+    const clients = tenantAuthService.clientsOwnedBy(claims.account_id);
+    return accountantOverview.getPendingExpenses(clients);
+  });
+
   health.registerData("accountant/client-overview", async (body?: any) => {
     const header = body?._authHeader;
     if (

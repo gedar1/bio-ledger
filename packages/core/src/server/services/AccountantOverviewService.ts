@@ -1,5 +1,8 @@
 import { join } from "node:path";
-import { ExpenseMolecule, type Expense } from "../../molecules/ExpenseMolecule.js";
+import {
+  ExpenseMolecule,
+  type Expense,
+} from "../../molecules/ExpenseMolecule.js";
 
 const TENANT_ID = /^[a-z0-9-]+$/;
 
@@ -44,6 +47,28 @@ export interface AccountantClientOverview {
   readonly recent_expenses: readonly AccountantRecentExpense[];
 }
 
+export interface AccountantPendingExpense {
+  readonly id: number;
+  readonly tenant_id: string;
+  readonly display_name: string;
+  readonly fecha: string;
+  readonly concepto: string;
+  readonly importe_cents: number;
+  readonly tasa_btw: Expense["tasa_btw"];
+  readonly categoria_id: number;
+  readonly con_soporte: boolean;
+  readonly estado: "PENDIENTE";
+}
+
+export interface AccountantPendingExpenses {
+  readonly expenses: readonly AccountantPendingExpense[];
+  readonly count: number;
+  readonly total_cents: number;
+  readonly has_more: boolean;
+}
+
+const PENDING_EXPENSE_LIMIT = 100;
+
 function currentMonth(): string {
   return new Date().toISOString().slice(0, 7);
 }
@@ -72,7 +97,9 @@ function summarizeExpenses(expenses: readonly Expense[]) {
   };
 }
 
-function recentExpenses(expenses: readonly Expense[]): AccountantRecentExpense[] {
+function recentExpenses(
+  expenses: readonly Expense[],
+): AccountantRecentExpense[] {
   return expenses.slice(0, 8).map((expense) => ({
     id: expense.id,
     fecha: expense.fecha,
@@ -119,6 +146,53 @@ export class AccountantOverviewService {
       approved_current_month_cents: approvedCurrentMonthCents,
       without_support_count: withoutSupportCount,
       clients: summaries,
+    };
+  }
+
+  async getPendingExpenses(
+    clients: readonly AccountantClientRef[],
+  ): Promise<AccountantPendingExpenses> {
+    const expenses: AccountantPendingExpense[] = [];
+
+    for (const client of clients) {
+      if (!TENANT_ID.test(client.tenant_id)) continue;
+      const store = new ExpenseMolecule(
+        join(this.dataDir, "tenants", `${client.tenant_id}.db`),
+      );
+      await store.initialize();
+      try {
+        for (const expense of store.listExpenses("PENDIENTE")) {
+          expenses.push({
+            id: expense.id,
+            tenant_id: client.tenant_id,
+            display_name: client.display_name,
+            fecha: expense.fecha,
+            concepto: expense.concepto,
+            importe_cents: expense.importe_cents,
+            tasa_btw: expense.tasa_btw,
+            categoria_id: expense.categoria_id,
+            con_soporte: expense.con_soporte,
+            estado: "PENDIENTE",
+          });
+        }
+      } finally {
+        await store.dispose();
+      }
+    }
+
+    expenses.sort(
+      (left, right) =>
+        left.fecha.localeCompare(right.fecha) || left.id - right.id,
+    );
+
+    return {
+      expenses: expenses.slice(0, PENDING_EXPENSE_LIMIT),
+      count: expenses.length,
+      total_cents: expenses.reduce(
+        (total, expense) => total + expense.importe_cents,
+        0,
+      ),
+      has_more: expenses.length > PENDING_EXPENSE_LIMIT,
     };
   }
 
