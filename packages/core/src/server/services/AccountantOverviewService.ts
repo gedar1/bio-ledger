@@ -81,7 +81,7 @@ function summarizeExpenses(expenses: readonly Expense[]) {
       expense.estado === "APROBADO" && expense.fecha.startsWith(month),
   );
   const withoutSupport = expenses.filter(
-    (expense) => expense.estado === "APROBADO" && !expense.con_soporte,
+    (expense) => expense.estado === "PENDIENTE" && !expense.con_soporte,
   );
   return {
     pending_count: pending.length,
@@ -151,6 +151,7 @@ export class AccountantOverviewService {
 
   async getPendingExpenses(
     clients: readonly AccountantClientRef[],
+    withoutSupportOnly = false,
   ): Promise<AccountantPendingExpenses> {
     const expenses: AccountantPendingExpense[] = [];
 
@@ -162,6 +163,7 @@ export class AccountantOverviewService {
       await store.initialize();
       try {
         for (const expense of store.listExpenses("PENDIENTE")) {
+          if (withoutSupportOnly && expense.con_soporte) continue;
           expenses.push({
             id: expense.id,
             tenant_id: client.tenant_id,

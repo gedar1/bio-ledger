@@ -19,10 +19,12 @@ export function AccountantOverviewPanel({
   overview,
   clientOverview,
   onPendingClick,
+  onWithoutSupportClick,
 }: Readonly<{
   overview: AccountantOverview | null;
   clientOverview: AccountantClientOverview | null;
   onPendingClick?: () => void;
+  onWithoutSupportClick?: () => void;
 }>) {
   const { t } = useTranslation();
   const selected = clientOverview;
@@ -73,13 +75,30 @@ export function AccountantOverviewPanel({
             iconSrc={circle_check}
             size="w-5 h-5"
           />
-          <Stat
-            label={t("statement.noSupport")}
-            value={String(selected.without_support_count)}
-            tone="neutral"
-            showLabel
-            iconSrc={sticky_note_x}
-          />
+          {onWithoutSupportClick ? (
+            <button
+              type="button"
+              onClick={onWithoutSupportClick}
+              aria-label={t("statement.pendingNoSupport")}
+              className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <Stat
+                label={t("statement.pendingNoSupport")}
+                value={String(selected.without_support_count)}
+                tone="neutral"
+                showLabel
+                iconSrc={sticky_note_x}
+              />
+            </button>
+          ) : (
+            <Stat
+              label={t("statement.pendingNoSupport")}
+              value={String(selected.without_support_count)}
+              tone="neutral"
+              showLabel
+              iconSrc={sticky_note_x}
+            />
+          )}
         </div>
         <div>
           <h4 className="mb-3 text-sm font-medium">{t("nav.expenses")}</h4>
@@ -176,13 +195,30 @@ export function AccountantOverviewPanel({
             size="w-5 h-5"
           />
         )}
-        <Stat
-          label={t("statement.noSupport")}
-          value={String(overview.without_support_count)}
-          tone="neutral"
-          showLabel
-          iconSrc={sticky_note_x}
-        />
+        {onWithoutSupportClick ? (
+          <button
+            type="button"
+            onClick={onWithoutSupportClick}
+            aria-label={t("statement.pendingNoSupport")}
+            className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            <Stat
+              label={t("statement.pendingNoSupport")}
+              value={String(overview.without_support_count)}
+              tone="neutral"
+              showLabel
+              iconSrc={sticky_note_x}
+            />
+          </button>
+        ) : (
+          <Stat
+            label={t("statement.pendingNoSupport")}
+            value={String(overview.without_support_count)}
+            tone="neutral"
+            showLabel
+            iconSrc={sticky_note_x}
+          />
+        )}
       </div>
     </section>
   );

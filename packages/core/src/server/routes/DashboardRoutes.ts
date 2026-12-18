@@ -389,6 +389,10 @@ export function setupDashboardRoutes(
       typeof body === "object" && body !== null && "tenant_id" in body
         ? (body as { tenant_id?: unknown }).tenant_id
         : undefined;
+    const withoutSupportOnly =
+      typeof body === "object" && body !== null && "without_support" in body
+        ? (body as { without_support?: unknown }).without_support === true
+        : false;
     const scopedClients =
       typeof requestedTenantId === "string"
         ? clients.filter((client) => client.tenant_id === requestedTenantId)
@@ -399,7 +403,10 @@ export function setupDashboardRoutes(
         code: "TENANT_NOT_FOUND",
       };
     }
-    return accountantOverview.getPendingExpenses(scopedClients);
+    return accountantOverview.getPendingExpenses(
+      scopedClients,
+      withoutSupportOnly,
+    );
   });
 
   health.registerData("accountant/client-overview", async (body?: any) => {
