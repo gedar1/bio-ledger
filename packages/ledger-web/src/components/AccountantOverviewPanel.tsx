@@ -20,11 +20,13 @@ export function AccountantOverviewPanel({
   clientOverview,
   onPendingClick,
   onWithoutSupportClick,
+  onStatementClick,
 }: Readonly<{
   overview: AccountantOverview | null;
   clientOverview: AccountantClientOverview | null;
   onPendingClick?: () => void;
   onWithoutSupportClick?: () => void;
+  onStatementClick?: () => void;
 }>) {
   const { t } = useTranslation();
   const selected = clientOverview;
@@ -42,6 +44,15 @@ export function AccountantOverviewPanel({
             value={selected.tenant_id}
             tone="warning"
           />
+          {onStatementClick && (
+            <button
+              type="button"
+              onClick={onStatementClick}
+              className="rounded-lg border border-hairline-strong px-3 py-1.5 text-xs font-medium text-slate hover:text-ink"
+            >
+              {t("nav.statement")}
+            </button>
+          )}
         </div>
         <div className="flex flex-row gap-4 items-center flex-wrap rounded-lg border-2 border-gray-200 p-5">
           {onPendingClick ? (
