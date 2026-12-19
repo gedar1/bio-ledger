@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { extractPeriodo } from "../../src/atoms/periodExtraction.js";
+import {
+  extractPeriodo,
+  extractYear,
+} from "../../src/atoms/periodExtraction.js";
 import { EXTRACTORS } from "../../src/atoms/chainSpec.js";
 import { ledgerClientProfile } from "../../src/config/ledgerProfiles.js";
 
@@ -12,12 +15,18 @@ describe("extractPeriodo", () => {
   });
 
   it("toma el mes en neerlandés e inglés", () => {
-    expect(extractPeriodo("wat heb ik in maart uitgegeven", NOW)).toBe("2026-03");
-    expect(extractPeriodo("how much did I spend in march", NOW)).toBe("2026-03");
+    expect(extractPeriodo("wat heb ik in maart uitgegeven", NOW)).toBe(
+      "2026-03",
+    );
+    expect(extractPeriodo("how much did I spend in march", NOW)).toBe(
+      "2026-03",
+    );
   });
 
   it("respeta el año explícito", () => {
-    expect(extractPeriodo("estado de cuenta de noviembre 2025", NOW)).toBe("2025-11");
+    expect(extractPeriodo("estado de cuenta de noviembre 2025", NOW)).toBe(
+      "2025-11",
+    );
     expect(extractPeriodo("marzo de 2025", NOW)).toBe("2025-03");
   });
 
@@ -35,8 +44,12 @@ describe("extractPeriodo", () => {
   });
 
   it("'este mes' da el mes de la fecha actual", () => {
-    expect(extractPeriodo("cuánto llevo gastado este mes", NOW)).toBe("2026-11");
-    expect(extractPeriodo("wat heb ik deze maand uitgegeven", NOW)).toBe("2026-11");
+    expect(extractPeriodo("cuánto llevo gastado este mes", NOW)).toBe(
+      "2026-11",
+    );
+    expect(extractPeriodo("wat heb ik deze maand uitgegeven", NOW)).toBe(
+      "2026-11",
+    );
   });
 
   it("devuelve null si hay dos periodos distintos o ninguno", () => {
@@ -56,13 +69,26 @@ describe("extractPeriodo", () => {
   });
 });
 
+describe("extractYear", () => {
+  it("extrae un único año de cuatro cifras", () => {
+    expect(extractYear("balance anual de 2025")).toBe("2025");
+    expect(extractYear("balance anual")).toBeNull();
+    expect(extractYear("compara 2024 y 2025")).toBeNull();
+    expect(extractYear("año 25")).toBeNull();
+    expect(extractYear("sí", NOW)).toBe("2026");
+    expect(extractYear("otro año", NOW)).toBeNull();
+  });
+});
+
 describe("integración con el motor", () => {
   it("el extractor de periodo está registrado en el motor", () => {
     expect(EXTRACTORS.periodo("marzo")).not.toBeNull();
   });
 
   it("el perfil del cliente declara la cadena por periodo con su dato requerido", () => {
-    const chain = ledgerClientProfile.chains?.find((c) => c.id === "estado-de-cuenta");
+    const chain = ledgerClientProfile.chains?.find(
+      (c) => c.id === "estado-de-cuenta",
+    );
     expect(chain?.requires).toEqual([
       expect.objectContaining({ name: "periodo", extractor: "periodo" }),
     ]);

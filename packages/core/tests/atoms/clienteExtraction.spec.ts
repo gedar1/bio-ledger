@@ -7,7 +7,9 @@ const ana = { tenant_id: "cliente-23", display_name: "Ana López" };
 
 describe("extractor de cliente", () => {
   it("reconoce el ID completo del cliente en el texto", () => {
-    expect(extractCliente("gastos pendientes de cliente-235", [juan, ana])).toBe("cliente-235");
+    expect(
+      extractCliente("gastos pendientes de cliente-235", [juan, ana]),
+    ).toBe("cliente-235");
   });
 
   it("no toma un ID que es solo prefijo de otro", () => {
@@ -15,7 +17,9 @@ describe("extractor de cliente", () => {
   });
 
   it("reconoce el nombre completo sin tildes ni mayúsculas", () => {
-    expect(extractCliente("gastos de juan perez", [juan, ana])).toBe("cliente-235");
+    expect(extractCliente("gastos de juan perez", [juan, ana])).toBe(
+      "cliente-235",
+    );
   });
 
   it("acepta un nombre parcial si identifica un único cliente", () => {
@@ -24,11 +28,24 @@ describe("extractor de cliente", () => {
 
   it("devuelve null si un nombre parcial coincide con varios clientes", () => {
     const juanGarcia = { tenant_id: "cliente-77", display_name: "Juan García" };
-    expect(extractCliente("gastos de Juan", [juan, juanGarcia, ana])).toBeNull();
+    expect(
+      extractCliente("gastos de Juan", [juan, juanGarcia, ana]),
+    ).toBeNull();
   });
 
-  it("devuelve null si el cliente no existe en la cuenta", () => {
-    expect(extractCliente("gastos de cliente-99", [juan, ana])).toBeNull();
+  it("no confunde la palabra genérica cliente con un nombre", () => {
+    const clienteVivo = {
+      tenant_id: "cliente-vivo",
+      display_name: "Cliente vivo",
+    };
+    expect(
+      extractCliente("quiero registrar un gasto para cliente", [clienteVivo]),
+    ).toBeNull();
+    expect(
+      extractCliente("quiero registrar un gasto para Cliente vivo", [
+        clienteVivo,
+      ]),
+    ).toBe("cliente-vivo");
   });
 
   it("devuelve null si la cuenta no tiene clientes", () => {
@@ -38,7 +55,9 @@ describe("extractor de cliente", () => {
   it("con nombres repetidos, pide el ID en vez de elegir", () => {
     const juanOtro = { tenant_id: "cliente-240", display_name: "Juan Pérez" };
     expect(extractCliente("gastos de Juan Pérez", [juan, juanOtro])).toBeNull();
-    expect(extractCliente("gastos de cliente-240", [juan, juanOtro])).toBe("cliente-240");
+    expect(extractCliente("gastos de cliente-240", [juan, juanOtro])).toBe(
+      "cliente-240",
+    );
   });
 });
 

@@ -127,26 +127,25 @@ describe("provider contracts", () => {
   });
 
   it("maps Gemini function calls and usage through the injected SDK", async () => {
-    const sendMessage = vi.fn(async () => ({
-      response: {
-        candidates: [
-          {
-            content: {
-              parts: [
-                { text: "ok" },
-                { functionCall: { name: "lookup", args: { key: "x" } } },
-              ],
-            },
-            finishReason: "STOP",
+    const generateContent = vi.fn(async () => ({
+      candidates: [
+        {
+          content: {
+            parts: [
+              { text: "ok" },
+              { functionCall: { name: "lookup", args: { key: "x" } } },
+            ],
           },
-        ],
-        usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 2 },
-      },
+          finishReason: "STOP",
+        },
+      ],
+      usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 2 },
     }));
     const client: GeminiClient = {
-      getGenerativeModel: vi.fn(() => ({
-        startChat: vi.fn(() => ({ sendMessage })),
-      })),
+      models: {
+        generateContent,
+        generateContentStream: vi.fn(),
+      },
     };
     const provider = new GeminiProvider({
       env: { GOOGLE_API_KEY: "google-key" },
@@ -154,9 +153,151 @@ describe("provider contracts", () => {
       supportsStreaming: false,
     });
     const response = await provider.complete(request);
-    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(generateContent).toHaveBeenCalledTimes(1);
     expect(response.toolCalls[0]?.id).toMatch(/^gemini-/);
     expect(response.finishReason).toBe("stop");
+  });
+
+  it("projects tool responses as Gemini user turns", async () => {
+    let contentRequest: unknown;
+    const generateContent = vi.fn(async (requestBody: unknown) => {
+      contentRequest = requestBody;
+      return {
+        candidates: [
+          {
+            content: { parts: [{ text: "ok" }] },
+            finishReason: "STOP",
+          },
+        ],
+        usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+      };
+    });
+    const client: GeminiClient = {
+      models: {
+        generateContent,
+        generateContentStream: vi.fn(),
+      },
+    };
+    const provider = new GeminiProvider({
+      env: { GOOGLE_API_KEY: "google-key" },
+      client,
+      supportsStreaming: false,
+    });
+
+    await provider.complete({
+      ...request,
+      messages: [
+        { role: "user", content: "consulta" },
+        {
+          role: "assistant",
+          content: "",
+          toolCalls: [
+            { id: "call-1", name: "lookup", arguments: { key: "x" } },
+          ],
+        },
+        {
+          role: "tool",
+          toolCallId: "call-1",
+          name: "lookup",
+          content: "resultado",
+          isError: false,
+        },
+      ],
+    });
+
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    expect(contentRequest).toMatchObject({
+      contents: [
+        { role: "user" },
+        { role: "model" },
+        {
+          role: "user",
+          parts: [
+            {
+              functionResponse: {
+                name: "lookup",
+                response: { content: "resultado", isError: false },
+              },
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("preserves Gemini thought signatures in tool results", async () => {
+    let contentRequest: unknown;
+    const generateContent = vi.fn(async (requestBody: unknown) => {
+      contentRequest = requestBody;
+      return {
+        candidates: [
+          {
+            content: { parts: [{ text: "ok" }] },
+            finishReason: "STOP",
+          },
+        ],
+        usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+      };
+    });
+    const client: GeminiClient = {
+      models: {
+        generateContent,
+        generateContentStream: vi.fn(),
+      },
+    };
+    const provider = new GeminiProvider({
+      env: { GOOGLE_API_KEY: "google-key" },
+      client,
+      supportsStreaming: false,
+    });
+
+    await provider.complete({
+      ...request,
+      messages: [
+        { role: "user", content: "consulta" },
+        {
+          role: "assistant",
+          content: "",
+          toolCalls: [
+            {
+              id: "call-1",
+              name: "lookup",
+              arguments: { key: "x" },
+              providerMetadata: { geminiThoughtSignature: "signed-call" },
+            },
+          ],
+        },
+        {
+          role: "tool",
+          toolCallId: "call-1",
+          name: "lookup",
+          content: "resultado",
+          isError: false,
+        },
+      ],
+    });
+
+    expect(contentRequest).toMatchObject({
+      contents: [
+        { role: "user" },
+        {
+          role: "model",
+          parts: [
+            {
+              functionCall: {
+                name: "lookup",
+                args: { key: "x" },
+              },
+              thoughtSignature: "signed-call",
+            },
+          ],
+        },
+        {
+          role: "user",
+          parts: [{ functionResponse: { name: "lookup" } }],
+        },
+      ],
+    });
   });
 
   it("accumulates Gemini usage across stream chunks", async () => {
@@ -176,15 +317,14 @@ describe("provider contracts", () => {
       },
     ];
     const client: GeminiClient = {
-      getGenerativeModel: vi.fn(() => ({
-        startChat: vi.fn(() => ({
-          sendMessageStream: vi.fn(async () => ({
-            stream: (async function* () {
-              for (const chunk of chunks) yield chunk;
-            })(),
-          })),
-        })),
-      })),
+      models: {
+        generateContent: vi.fn(),
+        generateContentStream: vi.fn(async () =>
+          (async function* () {
+            for (const chunk of chunks) yield chunk;
+          })(),
+        ),
+      },
     };
     const provider = new GeminiProvider({
       env: { GOOGLE_API_KEY: "google-key" },

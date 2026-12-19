@@ -87,7 +87,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenant_id\": \"{{tenantId}}\",\n  \"display_name\": \"Cliente de prueba\"\n}",
+              "raw": "{\n  \"tenant_id\": \"{{tenantId}}\",\n  \"display_name\": \"Cliente Postman\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -84,7 +84,12 @@ const ROUTE_REGISTRATIONS: RouteRegistration[] = [
   {
     name: "Dashboard",
     setup: (s, d) =>
-      setupDashboardRoutes(s, d.tenantManager, d.tenantAuthService),
+      setupDashboardRoutes(
+        s,
+        d.tenantManager,
+        d.tenantAuthService,
+        resolveDataPath(process.env.DATABASE_DIR || "./data"),
+      ),
   },
   {
     name: "Scheduler",

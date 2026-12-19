@@ -14,7 +14,9 @@ const ProfileConfigSchema = z
       .array(z.string())
       .min(1, "allowedCells must have at least 1 element"),
     agentFile: z.string().min(1, "agentFile must be a non-empty string"),
+    ontologyFile: z.string().min(1).optional(),
     description: z.string().max(256).optional(),
+    toolGuidance: z.record(z.string()).default({}),
     chains: z.array(ChainDefinitionSchema).default([]),
   })
   .superRefine((profile, ctx) => {

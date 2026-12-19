@@ -84,7 +84,15 @@ describe("ExpenseMolecule", () => {
     expect(() => store.createExpense(input({ tasa_btw: 10 as 9 }), "CLIENT")).toThrow();
   });
 
-  it("el cliente edita su gasto mientras está pendiente", () => {
+  it("no aprueba un gasto pendiente sin soporte", () => {
+    const expense = store.createExpense(input(), "CLIENT");
+
+    expect(() => store.decideExpense(expense.id, "APROBADO", "contador")).toThrow(
+      "No se puede aprobar un gasto sin soporte",
+    );
+    expect(store.getExpense(expense.id)?.estado).toBe("PENDIENTE");
+  });
+
     const expense = store.createExpense(input(), "CLIENT");
 
     const edited = store.updateExpenseByClient(expense.id, input({ importe_cents: 1500 }));

@@ -36,6 +36,9 @@ function cloneMessages(messages: readonly LLMMessage[]): LLMMessage[] {
           id: call.id,
           name: call.name,
           arguments: { ...call.arguments },
+          ...(call.providerMetadata
+            ? { providerMetadata: { ...call.providerMetadata } }
+            : {}),
         })),
       };
     }
