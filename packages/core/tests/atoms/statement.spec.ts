@@ -1,15 +1,43 @@
 import { describe, it, expect } from "vitest";
-import { buildStatement, parsePeriod, splitBtw, type StatementExpense } from "../../src/atoms/statement.js";
+import {
+  buildStatement,
+  parsePeriod,
+  parseYear,
+  splitBtw,
+  type StatementExpense,
+} from "../../src/atoms/statement.js";
 
 describe("periodos", () => {
   it("un mes va del día 1 al último día", () => {
-    expect(parsePeriod("2025-02")).toEqual({ periodo: "2025-02", desde: "2025-02-01", hasta: "2025-02-28" });
+    expect(parsePeriod("2025-02")).toEqual({
+      periodo: "2025-02",
+      desde: "2025-02-01",
+      hasta: "2025-02-28",
+    });
     expect(parsePeriod("2024-02")?.hasta).toBe("2024-02-29");
   });
 
   it("un trimestre cubre tres meses", () => {
-    expect(parsePeriod("2025-T1")).toEqual({ periodo: "2025-T1", desde: "2025-01-01", hasta: "2025-03-31" });
-    expect(parsePeriod("2025-T4")).toEqual({ periodo: "2025-T4", desde: "2025-10-01", hasta: "2025-12-31" });
+    expect(parsePeriod("2025-T1")).toEqual({
+      periodo: "2025-T1",
+      desde: "2025-01-01",
+      hasta: "2025-03-31",
+    });
+    expect(parsePeriod("2025-T4")).toEqual({
+      periodo: "2025-T4",
+      desde: "2025-10-01",
+      hasta: "2025-12-31",
+    });
+  });
+
+  it("un año cubre de enero a diciembre", () => {
+    expect(parseYear("2025")).toEqual({
+      periodo: "2025",
+      desde: "2025-01-01",
+      hasta: "2025-12-31",
+    });
+    expect(parseYear("25")).toBeNull();
+    expect(parseYear("2025-03")).toBeNull();
   });
 
   it("rechaza formatos y meses inválidos", () => {
@@ -46,7 +74,11 @@ describe("buildStatement", () => {
   it("solo los aprobados forman los totales; los pendientes se cuentan aparte", () => {
     const statement = buildStatement(
       period,
-      [e({ importe_cents: 1000 }), e({ importe_cents: 500, estado: "PENDIENTE" }), e({ estado: "RECHAZADO" })],
+      [
+        e({ importe_cents: 1000 }),
+        e({ importe_cents: 500, estado: "PENDIENTE" }),
+        e({ estado: "RECHAZADO" }),
+      ],
       categories,
     );
 
@@ -56,7 +88,11 @@ describe("buildStatement", () => {
   });
 
   it("ignora gastos fuera del periodo", () => {
-    const statement = buildStatement(period, [e({ fecha: "2025-02-28" }), e({ fecha: "2025-04-01" })], categories);
+    const statement = buildStatement(
+      period,
+      [e({ fecha: "2025-02-28" }), e({ fecha: "2025-04-01" })],
+      categories,
+    );
     expect(statement.aprobados.cantidad).toBe(0);
   });
 
@@ -76,10 +112,19 @@ describe("buildStatement", () => {
   });
 
   it("separa base y BTW por tasa", () => {
-    const statement = buildStatement(period, [e({ importe_cents: 12100, tasa_btw: 21 })], categories);
+    const statement = buildStatement(
+      period,
+      [e({ importe_cents: 12100, tasa_btw: 21 })],
+      categories,
+    );
     const [tasa] = statement.aprobados.por_tasa_btw;
 
-    expect(tasa).toEqual({ tasa: 21, base_cents: 10000, btw_cents: 2100, total_cents: 12100 });
+    expect(tasa).toEqual({
+      tasa: 21,
+      base_cents: 10000,
+      btw_cents: 2100,
+      total_cents: 12100,
+    });
   });
 
   it("empieza con saldo inicial 0", () => {

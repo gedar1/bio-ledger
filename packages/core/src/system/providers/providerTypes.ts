@@ -42,6 +42,9 @@ export interface LLMToolCall {
   readonly id: string;
   readonly name: string;
   readonly arguments: JSONObject;
+  readonly providerMetadata?: Readonly<{
+    readonly geminiThoughtSignature?: string;
+  }>;
 }
 
 export type LLMMessage =
@@ -69,8 +72,10 @@ export interface LLMRequest {
   readonly signal?: AbortSignal;
 }
 
-export interface NormalizedLLMRequest
-  extends Omit<LLMRequest, "maxTokens" | "model" | "temperature"> {
+export interface NormalizedLLMRequest extends Omit<
+  LLMRequest,
+  "maxTokens" | "model" | "temperature"
+> {
   readonly model?: string;
   readonly maxTokens: number;
   readonly temperature?: number;
@@ -108,8 +113,7 @@ export interface ProviderOptions {
   readonly supportsStreaming?: boolean;
 }
 
-export interface ProviderFactoryOptions
-  extends Omit<ProviderOptions, "model"> {
+export interface ProviderFactoryOptions extends Omit<ProviderOptions, "model"> {
   readonly models?: Partial<Record<LLMProviderName, string>>;
   readonly createAnthropicClient?: (apiKey: string) => unknown;
   readonly createGeminiClient?: (apiKey: string) => unknown;

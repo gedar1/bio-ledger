@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost } from "../../api";
-import type { ChatMessage, ChatPanelProps, ChatView } from "@/types";
+import type {
+  AccountantExpenseAction,
+  ChatMessage,
+  ChatPanelProps,
+  ChatView,
+} from "@/types";
 import { Alert } from "@/shared/components";
 
 import { BloubAttentif } from "./spinners";
@@ -14,6 +19,13 @@ import { BloubAttentif } from "./spinners";
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   token,
   onView,
+  onAction,
+  assistantNotice,
+  draftEndpoint,
+  onDraft,
+  clearInputSignal,
+  draftBody,
+  draftControls,
   endpoint = "chat",
   extraBody,
 }) => {
@@ -22,6 +34,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const cancelledRef = useRef(false);
+  const draftRequestRef = useRef(0);
+  const lastDraftKeyRef = useRef<string | null>(null);
+  const emptyDraftNotifiedRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const failedMessage = messages.find((m) => m.failed);
 
@@ -34,6 +49,55 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   }, []);
 
   useEffect(() => {
+    setInput("");
+  }, [clearInputSignal]);
+
+  useEffect(() => {
+    if (!assistantNotice || cancelledRef.current) return;
+    setMessages((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), role: "assistant", text: assistantNotice },
+    ]);
+  }, [assistantNotice]);
+
+  useEffect(() => {
+    const requestId = ++draftRequestRef.current;
+    const message = input.trim();
+    if (!draftEndpoint || message === "") {
+      lastDraftKeyRef.current = null;
+      if (!emptyDraftNotifiedRef.current) {
+        emptyDraftNotifiedRef.current = true;
+        onDraft?.(null);
+      }
+      return;
+    }
+    emptyDraftNotifiedRef.current = false;
+    const draftKey = `${message}:${JSON.stringify(draftBody ?? {})}`;
+    if (lastDraftKeyRef.current === draftKey) return;
+    lastDraftKeyRef.current = draftKey;
+
+    const timer = window.setTimeout(() => {
+      void apiPost<{ action?: AccountantExpenseAction }>(
+        draftEndpoint,
+        { ...draftBody, message },
+        token,
+      )
+        .then((data) => {
+          if (!cancelledRef.current && requestId === draftRequestRef.current) {
+            onDraft?.(data.action ?? null);
+          }
+        })
+        .catch(() => {
+          if (!cancelledRef.current && requestId === draftRequestRef.current) {
+            onDraft?.(null);
+          }
+        });
+    }, 450);
+
+    return () => window.clearTimeout(timer);
+  }, [draftBody, draftEndpoint, input, onDraft, token]);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
@@ -41,13 +105,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   async function send(text: string, userMessageId: string) {
     setBusy(true);
     try {
-      const data = await apiPost<{ response: string; view?: ChatView | null }>(
-        endpoint,
-        { ...extraBody, message: text },
-        token,
-      );
+      const data = await apiPost<{
+        response: string;
+        view?: ChatView | null;
+        action?: AccountantExpenseAction;
+      }>(endpoint, { ...extraBody, message: text }, token);
       if (cancelledRef.current) return;
-      if (data.view) onView?.(data.view);
+      onView?.(data.view ?? null);
+      onAction?.(data.action ?? null);
       setMessages((prev) => [
         ...prev,
         { id: crypto.randomUUID(), role: "assistant", text: data.response },
@@ -81,7 +146,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   }
 
   return (
-    <section className="relative flex h-full min-h-0 flex-col gap-6">
+    <section className="relative flex h-full  flex-col gap-6">
       <img
         src={BloubAttentif}
         alt=""
@@ -125,17 +190,19 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-3">
+      {draftControls?.(input, setInput)}
+      <form onSubmit={handleSubmit} className="flex items-end gap-3">
         <label htmlFor="chat-input" className="sr-only">
           {t("chat.placeholder")}
         </label>
-        <input
+        <textarea
           id="chat-input"
+          rows={2}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("chat.placeholder")}
           disabled={busy}
-          className="h-11 flex-1 rounded-lg border border-hairline-strong px-3 text-sm focus:border-2 focus:border-primary focus:outline-none disabled:opacity-50"
+          className="min-h-11 flex-1 resize-y rounded-lg border border-hairline-strong px-3 py-2 text-sm focus:border-2 focus:border-primary focus:outline-none disabled:opacity-50"
         />
         <button
           type="submit"

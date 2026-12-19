@@ -53,6 +53,32 @@ export function expensesListView(
   };
 }
 
+// Pendientes de varios clientes: DESACTIVADO
+/*  DESACTIVADO: pendientes de todos los clientes (ver filtro en la UI)
+export function pendingAllClientsView(
+  rows: readonly { client: string; expense: ExpenseLine }[],
+): ChatView {
+  return {
+    type: "table",
+    titleKey: "chat.viewPendingAllTitle",
+    params: {},
+    columns: [
+      { key: "client", format: "text" },
+      { key: "date", format: "text" },
+      { key: "concept", format: "text" },
+      { key: "amount", format: "cents" },
+    ],
+    rows: rows.map((r) => [
+      r.client,
+      r.expense.fecha,
+      r.expense.concepto,
+      r.expense.importe_cents,
+    ]),
+    total: rows.reduce((sum, r) => sum + r.expense.importe_cents, 0),
+  };
+}
+*/
+
 /** Card del estado de cuenta. `withTotal` agrega el total de los tres estados. */
 export function statementCardView(
   statement: Statement,

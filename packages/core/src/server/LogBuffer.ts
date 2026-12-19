@@ -140,7 +140,7 @@ export function createLogBufferDestination(buffer: LogBuffer) {
  * Extrae metadata relevante de un log entry de Pino,
  * excluyendo campos estándar.
  */
-function extractMetadata(
+export function extractMetadata(
   parsed: Record<string, unknown>,
 ): Record<string, unknown> | undefined {
   const standardKeys = new Set([

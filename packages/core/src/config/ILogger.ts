@@ -41,7 +41,10 @@ type LogLevel = "info" | "warn" | "error" | "debug";
  * vía sobrecargas y detecta el estilo según el tipo del primer argumento.
  */
 export class PinoLoggerAdapter implements ILogger {
-  constructor(private readonly pino: PinoLike) {}
+  constructor(
+    private readonly pino: PinoLike,
+    private readonly component?: string,
+  ) {}
 
   // ILogger: (msg, context?) — Pino: (obj, msg?)
   info(msg: string, context?: Record<string, unknown>): void;
@@ -81,7 +84,18 @@ export class PinoLoggerAdapter implements ILogger {
   }
 
   child(bindings: Record<string, unknown>): ILogger {
-    return new PinoLoggerAdapter(this.pino.child(bindings));
+    const childComponent =
+      typeof bindings.component === "string"
+        ? bindings.component
+        : this.component;
+    return new PinoLoggerAdapter(this.pino.child(bindings), childComponent);
+  }
+
+  private withComponent(
+    value: Record<string, unknown>,
+  ): Record<string, unknown> {
+    if (!this.component || Object.hasOwn(value, "component")) return value;
+    return { component: this.component, ...value };
   }
 
   private emit(
@@ -92,16 +106,18 @@ export class PinoLoggerAdapter implements ILogger {
     if (typeof a === "string") {
       // ILogger style: (msg, context?) -> Pino (context, msg)
       if (b !== undefined) {
-        this.pino[level](b as Record<string, unknown>, a);
+        this.pino[level](this.withComponent(b as Record<string, unknown>), a);
+      } else if (this.component) {
+        this.pino[level]({ component: this.component }, a);
       } else {
         this.pino[level](a);
       }
     } else if (b !== undefined) {
       // Native Pino style: (obj, msg)
-      this.pino[level](a, b as string);
+      this.pino[level](this.withComponent(a), b as string);
     } else {
       // Native Pino style: (obj)
-      this.pino[level](a);
+      this.pino[level](this.withComponent(a));
     }
   }
 }

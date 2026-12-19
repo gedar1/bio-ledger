@@ -329,6 +329,12 @@ export class ExpenseMolecule implements IMolecule {
     if (!canDecide(current.estado)) {
       throw new ExpenseRuleError("NOT_ALLOWED", "Este gasto ya fue decidido");
     }
+    if (decision === "APROBADO" && !current.con_soporte) {
+      throw new ExpenseRuleError(
+        "VALIDATION",
+        "No se puede aprobar un gasto sin soporte",
+      );
+    }
     let nota: string | null = null;
     if (decision === "RECHAZADO") {
       const error = validateRejectionNote(note);

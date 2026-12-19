@@ -5,7 +5,7 @@
 
 import type { ChainDefinition, ExtractorName } from "../config/chainSchema.js";
 import { extractUrl } from "./chainExtraction.js";
-import { extractPeriodo } from "./periodExtraction.js";
+import { extractPeriodo, extractYear } from "./periodExtraction.js";
 import { extractEstado } from "./estadoExtraction.js";
 import { extractCliente, type ClienteRef } from "./clienteExtraction.js";
 
@@ -28,6 +28,7 @@ export const EXTRACTORS: Record<
     return trimmed === "" ? null : trimmed;
   },
   periodo: (text) => extractPeriodo(text),
+  anio: (text) => extractYear(text),
   estado: (text) => extractEstado(text),
   cliente: (text, context) => extractCliente(text, context.clientes),
 };
@@ -60,7 +61,7 @@ export type ResolvedArgs =
  */
 export function resolveArgs(
   template: unknown,
-  values: Readonly<Record<string, string>>,
+  values: Readonly<Record<string, string | undefined>>,
   previous: unknown,
 ): ResolvedArgs {
   if (typeof template === "string") {

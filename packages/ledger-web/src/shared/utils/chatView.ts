@@ -20,6 +20,7 @@ export const COLUMN_LABEL: Record<string, string> = {
   state: "chat.viewColState",
   concept: "chat.viewColConcept",
   month: "chat.viewColMonth",
+  client: "chat.viewColClient",
 };
 export const ITEM_LABEL: Record<string, string> = {
   approved: "chat.viewItemApproved",
