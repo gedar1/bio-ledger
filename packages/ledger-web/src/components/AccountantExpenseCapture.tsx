@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost } from "../api";
+import { ExpenseSupportReview } from "./ExpenseSupportReview";
 import { emptyForm, parseEuroToCents, VAT_RATES } from "../shared";
 import type {
   AccountantExpenseAction,
   Category,
   ClientRow,
+  Expense,
   ExpenseForm,
 } from "../types";
 
@@ -49,6 +51,7 @@ export function AccountantExpenseCapture({
   const [categories, setCategories] = useState<Category[]>([]);
   const [form, setForm] = useState<ExpenseForm>(() => formFromAction(action));
   const [error, setError] = useState<string | null>(null);
+  const [createdExpense, setCreatedExpense] = useState<Expense | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [dirty, setDirty] = useState(false);
   const field =
@@ -59,6 +62,7 @@ export function AccountantExpenseCapture({
     setSelectedClient(action.suggested_client?.tenant_id ?? "");
     setForm(formFromAction(action));
     setSubmitting(false);
+    setCreatedExpense(null);
     setError(null);
   }, [action, dirty]);
 
@@ -99,7 +103,7 @@ export function AccountantExpenseCapture({
     }
     setSubmitting(true);
     try {
-      await apiPost(
+      const result = await apiPost<{ expense: Expense }>(
         "ledger/accountant/expenses/create",
         {
           tenant_id: selectedClient,
@@ -113,6 +117,10 @@ export function AccountantExpenseCapture({
         token,
       );
       const client = clients.find((item) => item.tenant_id === selectedClient);
+      if (form.con_soporte) {
+        setCreatedExpense(result.expense);
+        return;
+      }
       onCreated(
         t("chat.expenseSaved", {
           client: client?.display_name ?? selectedClient,
@@ -263,6 +271,25 @@ export function AccountantExpenseCapture({
         </div>
       </form>
       {error && <p className="mt-4 text-sm text-primary-deep">{error}</p>}
+      {createdExpense && selectedClient && (
+        <ExpenseSupportReview
+          token={token}
+          tenantId={selectedClient}
+          expense={createdExpense}
+          role="accountant"
+          categories={categories}
+          onChanged={() =>
+            onCreated(
+              t("chat.expenseSaved", {
+                client:
+                  clients.find((item) => item.tenant_id === selectedClient)
+                    ?.display_name ?? selectedClient,
+                amount: form.amount,
+              }),
+            )
+          }
+        />
+      )}
     </section>
   );
 }

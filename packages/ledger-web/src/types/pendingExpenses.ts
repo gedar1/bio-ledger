@@ -1,3 +1,5 @@
+import type { ExpenseSupport } from "./expenseSupport";
+
 export interface AccountantPendingExpense {
   id: number;
   tenant_id: string;
@@ -9,6 +11,7 @@ export interface AccountantPendingExpense {
   categoria_id: number;
   con_soporte: boolean;
   estado: "PENDIENTE";
+  expense_support?: ExpenseSupport | null;
 }
 
 export interface AccountantPendingExpenses {

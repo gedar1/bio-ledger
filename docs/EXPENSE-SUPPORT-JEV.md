@@ -34,6 +34,17 @@ The current repository uses `@typesafe-ai/sdk` 0.6.0, whose declarations do not 
 
 `expenseImageExtraction.ts` therefore exposes a server-only capability gate and returns the typed error `provider_image_extraction_unavailable`. It does not classify an image as OCR, invent a draft, or claim that Jev extracted receipt fields. A later change may upgrade the SDK and add an approved typed extraction source after review.
 
+## Ledger-web review flow
+
+`ExpenseSupportReview` is mounted on pending expenses in the client expense list, accountant review page, accountant pending panel, and the existing accountant expense-capture form when the accountant marks that new expense as having support. The browser rejects non-PNG/JPEG files and files over 8 MiB before upload. After upload it keeps a local preview of the original, calls extraction, shows the typed fields and confidence as an editable draft, and requires an explicit confirmation click. The confirm action updates fields only after confirmation and leaves the expense `PENDIENTE`; accountant approval remains a separate action. The frontend sends no provider credentials.
+
+The manual UI flow is:
+
+1. Log in as a client, create a pending expense, select **Upload and extract**, and choose a PNG/JPEG. Confirm the original preview remains visible while extraction runs.
+2. Verify the upload response and tenant SQLite row as described below. Log in as the accountant for the same tenant and repeat from the accountant review/pending workspace.
+3. When extraction is available, edit the typed draft, confirm it explicitly, and verify the expense is still `PENDIENTE`. Before confirmation, attempt approval and verify the server rejects the unconfirmed support. After confirmation, approval remains an explicit accountant action.
+4. With the current capability gate, extraction returns `provider_image_extraction_unavailable`; the UI keeps the original preview, reports provider unavailability, and does not show a draft or alter expense fields.
+
 ## Development/manual verification
 
 Run the backend with a backend-only `TYPESAFE_API_KEY` in the server environment if testing a future enabled provider. Do not put it in `VITE_*` variables or browser code. For the current capability-gated implementation:
