@@ -57,7 +57,7 @@ export interface AccountantPendingExpense {
   readonly tasa_btw: Expense["tasa_btw"];
   readonly categoria_id: number;
   readonly con_soporte: boolean;
-  readonly estado: "PENDIENTE";
+  readonly estado: Expense["estado"];
 }
 
 export interface AccountantPendingExpenses {
@@ -187,6 +187,54 @@ export class AccountantOverviewService {
         left.fecha.localeCompare(right.fecha) || left.id - right.id,
     );
 
+    return {
+      expenses: expenses.slice(0, PENDING_EXPENSE_LIMIT),
+      count: expenses.length,
+      total_cents: expenses.reduce(
+        (total, expense) => total + expense.importe_cents,
+        0,
+      ),
+      has_more: expenses.length > PENDING_EXPENSE_LIMIT,
+    };
+  }
+
+  async getApprovedExpenses(
+    clients: readonly AccountantClientRef[],
+  ): Promise<AccountantPendingExpenses> {
+    const month = currentMonth();
+    const expenses: AccountantPendingExpense[] = [];
+
+    for (const client of clients) {
+      if (!TENANT_ID.test(client.tenant_id)) continue;
+      const store = new ExpenseMolecule(
+        join(this.dataDir, "tenants", `${client.tenant_id}.db`),
+      );
+      await store.initialize();
+      try {
+        for (const expense of store.listExpenses("APROBADO")) {
+          if (!expense.fecha.startsWith(month)) continue;
+          expenses.push({
+            id: expense.id,
+            tenant_id: client.tenant_id,
+            display_name: client.display_name,
+            fecha: expense.fecha,
+            concepto: expense.concepto,
+            importe_cents: expense.importe_cents,
+            tasa_btw: expense.tasa_btw,
+            categoria_id: expense.categoria_id,
+            con_soporte: expense.con_soporte,
+            estado: "APROBADO",
+          });
+        }
+      } finally {
+        await store.dispose();
+      }
+    }
+
+    expenses.sort(
+      (left, right) =>
+        right.fecha.localeCompare(left.fecha) || right.id - left.id,
+    );
     return {
       expenses: expenses.slice(0, PENDING_EXPENSE_LIMIT),
       count: expenses.length,

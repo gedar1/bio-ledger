@@ -31,14 +31,12 @@ function formFromExpense(expense: AccountantPendingExpense): EditForm {
 export function AccountantPendingPanel({
   token,
   tenantId,
-  clientName,
   withoutSupportOnly = false,
   onBack,
   onChanged,
 }: Readonly<{
   token: string;
   tenantId?: string | null;
-  clientName?: string | null;
   withoutSupportOnly?: boolean;
   onBack: () => void;
   onChanged?: () => void;
@@ -196,23 +194,29 @@ export function AccountantPendingPanel({
 
   if (!data) {
     return (
-      <section className="rounded-lg border border-hairline-soft p-5">
+      <section
+        id="accountant-pending-panel-no-data"
+        className="rounded-lg border border-hairline-soft p-5"
+      >
         <p className="text-sm text-steel">{t("chat.thinking")}</p>
       </section>
     );
   }
 
   return (
-    <section className="flex h-full min-h-0 flex-col gap-5 rounded-lg border border-hairline-soft p-5">
+    <section
+      id="accountant-pending-panel"
+      className="flex h-full min-h-0 flex-col gap-5 rounded-lg border border-hairline-soft p-5"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-serif text-2xl">
+          <span className="font-serif text-2xl lg:text-lg">
             {withoutSupportOnly
               ? t("chat.viewPendingNoSupportTitle")
               : tenantId
-                ? `${t("chat.viewPendingTitle")} · ${clientName ?? tenantId}`
+                ? t("chat.viewPendingTitle")
                 : t("chat.viewPendingAllTitle")}
-          </h3>
+          </span>
           <p className="mt-1 text-sm text-steel">
             {withoutSupportOnly
               ? t("statement.pendingNoSupport")

@@ -20,13 +20,13 @@ export function AccountantOverviewPanel({
   clientOverview,
   onPendingClick,
   onWithoutSupportClick,
-  onStatementClick,
+  onApprovedClick,
 }: Readonly<{
   overview: AccountantOverview | null;
   clientOverview: AccountantClientOverview | null;
   onPendingClick?: () => void;
   onWithoutSupportClick?: () => void;
-  onStatementClick?: () => void;
+  onApprovedClick?: () => void;
 }>) {
   const { t } = useTranslation();
   const selected = clientOverview;
@@ -35,82 +35,8 @@ export function AccountantOverviewPanel({
     return (
       <section
         id={`info-client-${selected.tenant_id}`}
-        className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5"
+        className="flex flex-col gap-5 rounded-b-lg border border-hairline-soft p-5"
       >
-        <div className="flex flex-row items-center justify-between gap-2 rounded-lg border-2 border-gray-200 p-5">
-          <h3 className="font-serif text-2xl">{selected.display_name}</h3>
-          <Stat
-            label={selected.tenant_id}
-            value={selected.tenant_id}
-            tone="warning"
-          />
-          {onStatementClick && (
-            <button
-              type="button"
-              onClick={onStatementClick}
-              className="rounded-lg border border-hairline-strong px-3 py-1.5 text-xs font-medium text-slate hover:text-ink"
-            >
-              {t("nav.statement")}
-            </button>
-          )}
-        </div>
-        <div className="flex flex-row gap-4 items-center flex-wrap rounded-lg border-2 border-gray-200 p-5">
-          {onPendingClick ? (
-            <button
-              type="button"
-              onClick={onPendingClick}
-              aria-label={t("chat.viewPendingTitle")}
-              className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <Stat
-                label={t("expenses.status.PENDIENTE")}
-                value={`${selected.pending_count} · ${eur(selected.pending_cents)}`}
-                tone="warning"
-                iconSrc={circle_dashed_check}
-                size="w-5 h-5"
-              />
-            </button>
-          ) : (
-            <Stat
-              label={t("expenses.status.PENDIENTE")}
-              value={`${selected.pending_count} · ${eur(selected.pending_cents)}`}
-              tone="warning"
-              iconSrc={circle_dashed_check}
-              size="w-5 h-5"
-            />
-          )}
-          <Stat
-            label={t("statement.approvedTotal")}
-            value={eur(selected.approved_current_month_cents)}
-            tone="success"
-            iconSrc={circle_check}
-            size="w-5 h-5"
-          />
-          {onWithoutSupportClick ? (
-            <button
-              type="button"
-              onClick={onWithoutSupportClick}
-              aria-label={t("statement.pendingNoSupport")}
-              className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <Stat
-                label={t("statement.pendingNoSupport")}
-                value={String(selected.without_support_count)}
-                tone="neutral"
-                showLabel
-                iconSrc={sticky_note_x}
-              />
-            </button>
-          ) : (
-            <Stat
-              label={t("statement.pendingNoSupport")}
-              value={String(selected.without_support_count)}
-              tone="neutral"
-              showLabel
-              iconSrc={sticky_note_x}
-            />
-          )}
-        </div>
         <div>
           <h4 className="mb-3 text-sm font-medium">{t("nav.expenses")}</h4>
           {selected.recent_expenses.length === 0 ? (
@@ -167,7 +93,9 @@ export function AccountantOverviewPanel({
       className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5"
     >
       <div className="flex flex-row gap-4 items-center ">
-        <h3 className="font-serif text-xl">{t("statement.title")}</h3>
+        <h3 className="font-serif text-xl lg:text-lg">
+          {t("statement.title")}
+        </h3>
       </div>
       <div className="flex flex-row gap-4 flex-wrap">
         <Stat
@@ -175,13 +103,30 @@ export function AccountantOverviewPanel({
           value={String(overview.clients_count)}
           showLabel
         />
-        <Stat
-          label={t("statement.approvedTotal")}
-          value={eur(overview.approved_current_month_cents)}
-          tone="success"
-          iconSrc={circle_check}
-          size="w-5 h-5"
-        />
+        {onApprovedClick ? (
+          <button
+            type="button"
+            onClick={onApprovedClick}
+            aria-label={t("statement.approvedTotal")}
+            className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            <Stat
+              label={t("statement.approvedTotal")}
+              value={eur(overview.approved_current_month_cents)}
+              tone="success"
+              iconSrc={circle_check}
+              size="w-5 h-5"
+            />
+          </button>
+        ) : (
+          <Stat
+            label={t("statement.approvedTotal")}
+            value={eur(overview.approved_current_month_cents)}
+            tone="success"
+            iconSrc={circle_check}
+            size="w-5 h-5"
+          />
+        )}
         {onPendingClick ? (
           <button
             type="button"

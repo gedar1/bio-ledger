@@ -409,6 +409,49 @@ export function setupDashboardRoutes(
     );
   });
 
+  health.registerData(
+    "accountant/approved-expenses",
+    async (body?: unknown) => {
+      const header =
+        typeof body === "object" && body !== null && "_authHeader" in body
+          ? (body as { _authHeader?: unknown })._authHeader
+          : undefined;
+      if (
+        !tenantAuthService ||
+        typeof header !== "string" ||
+        !header.startsWith("Bearer ")
+      ) {
+        return {
+          error: "Token de contador no válido",
+          code: "AUTH_INVALID_TOKEN",
+        };
+      }
+      const claims = AccountantAuthService.verifyToken(header.slice(7));
+      if (!claims) {
+        return {
+          error: "Token de contador no válido",
+          code: "AUTH_INVALID_TOKEN",
+        };
+      }
+      const clients = tenantAuthService.clientsOwnedBy(claims.account_id);
+      const requestedTenantId =
+        typeof body === "object" && body !== null && "tenant_id" in body
+          ? (body as { tenant_id?: unknown }).tenant_id
+          : undefined;
+      const scopedClients =
+        typeof requestedTenantId === "string"
+          ? clients.filter((client) => client.tenant_id === requestedTenantId)
+          : clients;
+      if (typeof requestedTenantId === "string" && scopedClients.length === 0) {
+        return {
+          error: "Cliente no pertenece a esta cuenta",
+          code: "TENANT_NOT_FOUND",
+        };
+      }
+      return accountantOverview.getApprovedExpenses(scopedClients);
+    },
+  );
+
   health.registerData("accountant/client-overview", async (body?: any) => {
     const header = body?._authHeader;
     if (

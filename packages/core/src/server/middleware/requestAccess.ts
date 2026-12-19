@@ -122,6 +122,7 @@ const ACCOUNTANT_ENDPOINTS: ReadonlySet<string> = new Set([
   "accountant/expense-draft",
   "accountant/overview",
   "accountant/pending-expenses",
+  "accountant/approved-expenses",
   "accountant/client-overview",
   "accountant/tenants",
   "accountant/tenants/reset-password",
