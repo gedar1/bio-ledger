@@ -11,8 +11,17 @@ interface StatementData {
   aprobados: {
     cantidad: number;
     total_cents: number;
-    por_categoria: Array<{ categoria_id: number; nombre: string; total_cents: number }>;
-    por_tasa_btw: Array<{ tasa: number; base_cents: number; btw_cents: number; total_cents: number }>;
+    por_categoria: Array<{
+      categoria_id: number;
+      nombre: string;
+      total_cents: number;
+    }>;
+    por_tasa_btw: Array<{
+      tasa: number;
+      base_cents: number;
+      btw_cents: number;
+      total_cents: number;
+    }>;
     deducible_cents: number;
     sin_soporte_cents: number;
   };
@@ -23,12 +32,10 @@ interface StatementData {
 export function AccountantStatementPanel({
   token,
   tenantId,
-  clientName,
   onBack,
 }: Readonly<{
   token: string;
   tenantId: string;
-  clientName: string;
   onBack: () => void;
 }>) {
   const { t } = useTranslation();
@@ -65,16 +72,23 @@ export function AccountantStatementPanel({
   }, [load]);
 
   const panel = "rounded-lg border border-hairline-soft p-4";
-  const field = "h-10 rounded-lg border border-hairline-strong bg-canvas px-3 text-sm text-ink";
+  const field =
+    "h-10 rounded-lg border border-hairline-strong bg-canvas px-3 text-sm text-ink";
 
   return (
     <section className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-serif text-2xl">{t("statement.title")} · {clientName}</h3>
+          <span className="font-serif text-2xl lg:text-lg">
+            {t("statement.title")}
+          </span>
           <p className="mt-1 font-mono text-xs text-steel">{tenantId}</p>
         </div>
-        <button type="button" onClick={onBack} className="rounded-lg border border-hairline-strong px-3 py-1.5 text-xs font-medium text-slate hover:text-ink">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-lg border border-hairline-strong px-3 py-1.5 text-xs font-medium text-slate hover:text-ink"
+        >
           {t("chat.backToOverview")}
         </button>
       </div>
@@ -82,7 +96,11 @@ export function AccountantStatementPanel({
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm text-slate">
           {t("statement.kind")}
-          <select className={field} value={kind} onChange={(event) => setKind(event.target.value as PeriodKind)}>
+          <select
+            className={field}
+            value={kind}
+            onChange={(event) => setKind(event.target.value as PeriodKind)}
+          >
             <option value="month">{t("statement.month")}</option>
             <option value="quarter">{t("statement.quarter")}</option>
           </select>
@@ -90,19 +108,39 @@ export function AccountantStatementPanel({
         {kind === "month" ? (
           <label className="flex flex-col gap-1 text-sm text-slate">
             {t("statement.period")}
-            <input type="month" className={field} value={month} onChange={(event) => setMonth(event.target.value)} />
+            <input
+              type="month"
+              className={field}
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+            />
           </label>
         ) : (
           <>
             <label className="flex flex-col gap-1 text-sm text-slate">
               {t("statement.quarterLabel")}
-              <select className={field} value={quarter} onChange={(event) => setQuarter(Number(event.target.value))}>
-                {[1, 2, 3, 4].map((value) => <option key={value} value={value}>T{value}</option>)}
+              <select
+                className={field}
+                value={quarter}
+                onChange={(event) => setQuarter(Number(event.target.value))}
+              >
+                {[1, 2, 3, 4].map((value) => (
+                  <option key={value} value={value}>
+                    T{value}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="flex flex-col gap-1 text-sm text-slate">
               {t("statement.year")}
-              <input type="number" min={2000} max={2100} className={field} value={year} onChange={(event) => setYear(Number(event.target.value))} />
+              <input
+                type="number"
+                min={2000}
+                max={2100}
+                className={field}
+                value={year}
+                onChange={(event) => setYear(Number(event.target.value))}
+              />
             </label>
           </>
         )}
@@ -112,31 +150,114 @@ export function AccountantStatementPanel({
       {statement && (
         <>
           <p className="text-sm text-steel">
-            {t("statement.range", { desde: statement.desde, hasta: statement.hasta })} · {t("statement.onlyApproved")}
+            {t("statement.range", {
+              desde: statement.desde,
+              hasta: statement.hasta,
+            })}{" "}
+            · {t("statement.onlyApproved")}
           </p>
           <div className="grid gap-3 md:grid-cols-3">
-            <div className={panel}><p className="text-xs text-steel">{t("statement.approvedTotal")}</p><p className="mt-2 font-serif text-2xl tabular-nums">{eur(statement.aprobados.total_cents)}</p><p className="text-xs text-steel">{statement.aprobados.cantidad} {t("statement.expensesCount")}</p></div>
-            <div className={panel}><p className="text-xs text-steel">{t("statement.pendingTotal")}</p><p className="mt-2 font-serif text-2xl tabular-nums">{eur(statement.pendientes.total_cents)}</p><p className="text-xs text-steel">{statement.pendientes.cantidad} {t("statement.expensesCount")}</p></div>
-            <div className={panel}><p className="text-xs text-steel">{t("statement.voidedTotal")}</p><p className="mt-2 font-serif text-2xl tabular-nums">{eur(statement.anulados.total_cents)}</p><p className="text-xs text-steel">{statement.anulados.cantidad} {t("statement.expensesCount")}</p></div>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className={panel}><p className="text-xs text-steel">{t("statement.deductible")}</p><p className="mt-2 font-serif text-xl tabular-nums">{eur(statement.aprobados.deducible_cents)}</p></div>
-            <div className={panel}><p className="text-xs text-steel">{t("statement.noSupport")}</p><p className="mt-2 font-serif text-xl tabular-nums">{eur(statement.aprobados.sin_soporte_cents)}</p></div>
+            <div className={panel}>
+              <p className="text-xs text-steel">
+                {t("statement.approvedTotal")}
+              </p>
+              <p className="mt-2 font-serif text-2xl tabular-nums">
+                {eur(statement.aprobados.total_cents)}
+              </p>
+              <p className="text-xs text-steel">
+                {statement.aprobados.cantidad} {t("statement.expensesCount")}
+              </p>
+            </div>
+            <div className={panel}>
+              <p className="text-xs text-steel">
+                {t("statement.pendingTotal")}
+              </p>
+              <p className="mt-2 font-serif text-2xl tabular-nums">
+                {eur(statement.pendientes.total_cents)}
+              </p>
+              <p className="text-xs text-steel">
+                {statement.pendientes.cantidad} {t("statement.expensesCount")}
+              </p>
+            </div>
+            <div className={panel}>
+              <p className="text-xs text-steel">{t("statement.voidedTotal")}</p>
+              <p className="mt-2 font-serif text-2xl tabular-nums">
+                {eur(statement.anulados.total_cents)}
+              </p>
+              <p className="text-xs text-steel">
+                {statement.anulados.cantidad} {t("statement.expensesCount")}
+              </p>
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className={panel}>
-              <h4 className="text-sm font-medium">{t("statement.byCategory")}</h4>
+              <p className="text-xs text-steel">{t("statement.deductible")}</p>
+              <p className="mt-2 font-serif text-xl tabular-nums">
+                {eur(statement.aprobados.deducible_cents)}
+              </p>
+            </div>
+            <div className={panel}>
+              <p className="text-xs text-steel">{t("statement.noSupport")}</p>
+              <p className="mt-2 font-serif text-xl tabular-nums">
+                {eur(statement.aprobados.sin_soporte_cents)}
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className={panel}>
+              <h4 className="text-sm font-medium">
+                {t("statement.byCategory")}
+              </h4>
               <ul className="mt-3 divide-y divide-hairline-soft text-sm">
-                {statement.aprobados.por_categoria.map((category) => <li key={category.categoria_id} className="flex justify-between py-2"><span>{category.nombre}</span><span className="tabular-nums">{eur(category.total_cents)}</span></li>)}
-                {statement.aprobados.por_categoria.length === 0 && <li className="py-2 text-steel">—</li>}
+                {statement.aprobados.por_categoria.map((category) => (
+                  <li
+                    key={category.categoria_id}
+                    className="flex justify-between py-2"
+                  >
+                    <span>{category.nombre}</span>
+                    <span className="tabular-nums">
+                      {eur(category.total_cents)}
+                    </span>
+                  </li>
+                ))}
+                {statement.aprobados.por_categoria.length === 0 && (
+                  <li className="py-2 text-steel">—</li>
+                )}
               </ul>
             </div>
             <div className={panel}>
               <h4 className="text-sm font-medium">{t("statement.byRate")}</h4>
               <div className="soft-scroll mt-3 overflow-x-auto">
                 <table className="min-w-[420px] w-full text-sm">
-                  <thead className="text-left text-steel"><tr><th className="py-2">{t("statement.rate")}</th><th className="py-2 text-right">{t("statement.base")}</th><th className="py-2 text-right">{t("statement.vat")}</th><th className="py-2 text-right">{t("statement.total")}</th></tr></thead>
-                  <tbody>{statement.aprobados.por_tasa_btw.map((rate) => <tr key={rate.tasa} className="border-t border-hairline-soft"><td className="py-2">{rate.tasa}%</td><td className="py-2 text-right tabular-nums">{eur(rate.base_cents)}</td><td className="py-2 text-right tabular-nums">{eur(rate.btw_cents)}</td><td className="py-2 text-right tabular-nums">{eur(rate.total_cents)}</td></tr>)}</tbody>
+                  <thead className="text-left text-steel">
+                    <tr>
+                      <th className="py-2">{t("statement.rate")}</th>
+                      <th className="py-2 text-right">{t("statement.base")}</th>
+                      <th className="py-2 text-right">{t("statement.vat")}</th>
+                      <th className="py-2 text-right">
+                        {t("statement.total")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {statement.aprobados.por_tasa_btw.map((rate) => (
+                      <tr
+                        key={rate.tasa}
+                        className="border-t border-hairline-soft"
+                      >
+                        <td className="py-2">{rate.tasa}%</td>
+                        <td className="py-2 text-right tabular-nums">
+                          {eur(rate.base_cents)}
+                        </td>
+                        <td className="py-2 text-right tabular-nums">
+                          {eur(rate.btw_cents)}
+                        </td>
+                        <td className="py-2 text-right tabular-nums">
+                          {eur(rate.total_cents)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             </div>

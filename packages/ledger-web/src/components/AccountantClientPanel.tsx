@@ -22,7 +22,7 @@ export function AccountantClientPanel({
       className="max-width: 400px; flex h-full min-h-0 flex-col gap-4 overflow-y-auto rounded-lg border border-hairline-soft p-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-serif text-2xl">{t("clients.title")}</h3>
+        <h3 className="font-serif text-2xl lg:text-lg">{t("clients.title")}</h3>
         {selectedClientId && (
           <button
             type="button"

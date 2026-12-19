@@ -8,7 +8,7 @@ export interface AccountantPendingExpense {
   tasa_btw: 0 | 9 | 21;
   categoria_id: number;
   con_soporte: boolean;
-  estado: "PENDIENTE";
+  estado: "PENDIENTE" | "APROBADO";
 }
 
 export interface AccountantPendingExpenses {
