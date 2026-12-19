@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost } from "../api";
+import { ExpenseSupportReview } from "./ExpenseSupportReview";
 import { eur, parseEuroToCents, VAT_RATES } from "../shared";
 import type {
   AccountantPendingExpense,
@@ -445,14 +446,28 @@ export function AccountantPendingPanel({
                     : t("review.noSupport")}
                 </p>
               </div>
+              <ExpenseSupportReview
+                token={token}
+                tenantId={selected.tenant_id}
+                expense={selected}
+                role="accountant"
+                categories={categories}
+                onChanged={() => {
+                  setSelected(null);
+                  void load();
+                  onChanged?.();
+                }}
+              />
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={busy || !selected.con_soporte}
+                  disabled={
+                    busy || selected.expense_support?.status !== "CONFIRMED"
+                  }
                   title={
-                    selected.con_soporte
+                    selected.expense_support?.status === "CONFIRMED"
                       ? undefined
-                      : t("statement.pendingNoSupport")
+                      : t("expenseSupport.pendingNotice")
                   }
                   onClick={() => void decide("APROBADO")}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary disabled:cursor-not-allowed disabled:opacity-50"

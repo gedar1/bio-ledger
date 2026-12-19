@@ -22,6 +22,14 @@ export type RouteHandler = (
 ) => Promise<boolean>;
 
 const log = createLogger("HealthServer");
+const MAX_JSON_BODY_BYTES = 12 * 1024 * 1024;
+
+class RequestBodyTooLargeError extends BioCoreError {
+  constructor() {
+    super("Request body too large", "REQUEST_BODY_TOO_LARGE");
+    this.name = "RequestBodyTooLargeError";
+  }
+}
 
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html",
@@ -247,6 +255,13 @@ export class HealthServer {
                 const data = await provider(parsed);
                 this.sendProviderResult(res, data);
               } catch (error: any) {
+                if (error instanceof RequestBodyTooLargeError) {
+                  this.json(res, 413, {
+                    error: error.message,
+                    code: error.code,
+                  });
+                  return;
+                }
                 const payload =
                   error instanceof BioCoreError
                     ? error.toJSON()
@@ -386,7 +401,14 @@ export class HealthServer {
   private readBody(req: IncomingMessage): Promise<string> {
     return new Promise((resolve, reject) => {
       let body = "";
-      req.on("data", (chunk) => {
+      let size = 0;
+      req.on("data", (chunk: Buffer | string) => {
+        size += Buffer.byteLength(chunk);
+        if (size > MAX_JSON_BODY_BYTES) {
+          reject(new RequestBodyTooLargeError());
+          req.destroy();
+          return;
+        }
         body += chunk;
       });
       req.on("end", () => resolve(body));

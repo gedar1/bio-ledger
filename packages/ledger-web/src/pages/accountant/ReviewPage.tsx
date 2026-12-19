@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { apiPost, ApiRequestError } from "../../api";
+import { ExpenseSupportReview } from "../../components/ExpenseSupportReview";
 import { emptyForm, parseEuroToCents, VAT_RATES } from "@/shared";
 import type { Category, Expense, ExpenseForm } from "@/types";
 
@@ -421,7 +422,13 @@ export function ReviewPage({
                     {e.estado === "PENDIENTE" && (
                       <div className="flex flex-wrap gap-2">
                         <button
-                          className={primary}
+                          className={`${primary} disabled:cursor-not-allowed disabled:opacity-50`}
+                          disabled={e.expense_support?.status !== "CONFIRMED"}
+                          title={
+                            e.expense_support?.status === "CONFIRMED"
+                              ? undefined
+                              : t("expenseSupport.pendingNotice")
+                          }
                           onClick={() => void decide(e.id, "APROBADO")}
                         >
                           {t("review.approve")}
@@ -497,6 +504,16 @@ export function ReviewPage({
                           </button>
                         </div>
                       </form>
+                    )}
+                    {e.estado === "PENDIENTE" && (
+                      <ExpenseSupportReview
+                        token={token}
+                        tenantId={tenantId}
+                        expense={e}
+                        role="accountant"
+                        categories={categories}
+                        onChanged={() => void load()}
+                      />
                     )}
                   </td>
                 </tr>

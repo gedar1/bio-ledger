@@ -4,6 +4,8 @@ export interface Category {
   deducible?: boolean | null;
 }
 
+import type { ExpenseSupport } from "./expenseSupport";
+
 export interface Expense {
   id: number;
   fecha: string;
@@ -16,6 +18,7 @@ export interface Expense {
   estado: "PENDIENTE" | "APROBADO" | "RECHAZADO" | "ANULADO";
   nota_rechazo: string | null;
   nota_anulacion: string | null;
+  expense_support?: ExpenseSupport | null;
 }
 
 export interface ExpenseForm {

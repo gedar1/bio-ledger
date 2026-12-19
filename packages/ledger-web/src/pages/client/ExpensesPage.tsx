@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost } from "../../api";
+import { ExpenseSupportReview } from "../../components/ExpenseSupportReview";
 import { parseEuroToCents, VAT_RATES } from "@/shared";
 import type { Category, Expense } from "@/types";
 
@@ -175,6 +176,9 @@ export function ExpensesPage({ token }: Readonly<{ token: string }>) {
                   {t("expenses.amount")}
                 </th>
                 <th className="px-4 py-3 font-medium">{t("expenses.state")}</th>
+                <th className="px-4 py-3 font-medium">
+                  {t("expenseSupport.title")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -188,13 +192,24 @@ export function ExpensesPage({ token }: Readonly<{ token: string }>) {
                       currency: "EUR",
                     })}
                   </td>
-                  <td className="px-4 py-3 text-steel">
+                  <td className="px-4 py-3 align-top text-steel">
                     {t(`expenses.status.${e.estado}`)}
                     {e.nota_rechazo && (
                       <span className="block text-xs">{e.nota_rechazo}</span>
                     )}
                     {e.nota_anulacion && (
                       <span className="block text-xs">{e.nota_anulacion}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 align-top">
+                    {e.estado === "PENDIENTE" && (
+                      <ExpenseSupportReview
+                        token={token}
+                        expense={e}
+                        role="client"
+                        categories={categories}
+                        onChanged={() => void load()}
+                      />
                     )}
                   </td>
                 </tr>

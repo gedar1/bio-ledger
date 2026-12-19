@@ -135,6 +135,10 @@ const ACCOUNTANT_ENDPOINTS: ReadonlySet<string> = new Set([
   "ledger/accountant/categories/list",
   "accountant/clients",
   "ledger/accountant/expenses/annul",
+  "ledger/accountant/expenses/support/upload",
+  "ledger/accountant/expenses/support/extract",
+  "ledger/accountant/expenses/support/confirm",
+  "ledger/accountant/expenses/support/download",
 ]);
 
 // ─── Permisos por endpoint ──────────────────────────────────────────────────
@@ -169,6 +173,10 @@ const ENDPOINT_MIN_ROLE: Readonly<Record<string, AccessRole>> = {
   "ledger/expenses/list": "viewer",
   "ledger/expenses/create": "operator",
   "ledger/expenses/update": "operator",
+  "ledger/expenses/support/upload": "operator",
+  "ledger/expenses/support/extract": "operator",
+  "ledger/expenses/support/confirm": "operator",
+  "ledger/expenses/support/download": "viewer",
   "ledger/statement": "viewer",
 
   // Operación diaria del tenant
