@@ -9,7 +9,9 @@ import { TenantRegistryService } from "../../src/server/services/TenantRegistryS
 import { TenantAuthService } from "../../src/server/services/TenantAuthService.js";
 import { setupLedgerRoutes } from "../../src/server/routes/LedgerRoutes.js";
 
-type Handler = (params?: unknown) => Promise<{ _statusCode: number; body: any }>;
+type Handler = (
+  params?: unknown,
+) => Promise<{ _statusCode: number; body: any }>;
 
 describe("estado de cuenta y reglas del contador", () => {
   let dir: string;
@@ -28,32 +30,55 @@ describe("estado de cuenta y reglas del contador", () => {
     initializePlatformSchema(db);
 
     const accountants = new AccountantAuthService(db);
-    const account = await accountants.createAccountant({ username: "contador", password: "clave-de-prueba-larga" });
-    db.prepare("INSERT INTO platform_accounts (username, password_hash) VALUES ('otro', 'x:y')").run();
+    const account = await accountants.createAccountant({
+      username: "contador",
+      password: "clave-de-prueba-larga",
+    });
+    db.prepare(
+      "INSERT INTO platform_accounts (username, password_hash) VALUES ('otro', 'x:y')",
+    ).run();
     accountantToken = accountants.issueToken(account);
     otherAccountantToken = accountants.issueToken({ id: 2, username: "otro" });
 
     const registry = new TenantRegistryService(join(dir, "tenants"));
     registry.initialize(db);
     const tenantAuth = new TenantAuthService(registry);
-    registry.create({ tenant_id: "cliente-a", display_name: "A", profile: "domain", owner_id: String(account.id) });
-    clientToken = tenantAuth.issueTenantToken("cliente-a", "domain", "operator").token;
+    registry.create({
+      tenant_id: "cliente-a",
+      display_name: "A",
+      profile: "domain",
+      owner_id: String(account.id),
+    });
+    clientToken = tenantAuth.issueTenantToken(
+      "cliente-a",
+      "domain",
+      "operator",
+    ).token;
 
     handlers = {};
     ledger = setupLedgerRoutes(
-      { registerData: (name: string, fn: Handler) => (handlers[name] = fn) } as never,
+      {
+        registerData: (name: string, fn: Handler) => (handlers[name] = fn),
+      } as never,
       tenantAuth,
       dir,
     );
 
-    const cats = await handlers["ledger/categories/list"]({ _authHeader: `Bearer ${clientToken}` });
+    const cats = await handlers["ledger/categories/list"]({
+      _authHeader: `Bearer ${clientToken}`,
+    });
     categoryId = cats.body.data.categories[0].id;
   });
 
   afterEach(async () => {
     await ledger.dispose();
     db.close();
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 100,
+    });
     vi.unstubAllEnvs();
   });
 
@@ -87,7 +112,7 @@ describe("estado de cuenta y reglas del contador", () => {
   it("no se corrige un gasto ya decidido", async () => {
     const created = await handlers["ledger/expenses/create"]({
       _authHeader: `Bearer ${clientToken}`,
-      ...gasto({ categoria_id: categoryId }),
+      ...gasto({ categoria_id: categoryId, con_soporte: true }),
     });
     const id = created.body.data.expense.id;
     await handlers["ledger/accountant/expenses/decide"]({
@@ -164,12 +189,18 @@ describe("estado de cuenta y reglas del contador", () => {
       _authHeader: `Bearer ${clientToken}`,
       periodo: "2025-03",
     });
-    expect(statement.body.data.statement.pendientes).toEqual({ cantidad: 1, total_cents: 12100 });
+    expect(statement.body.data.statement.pendientes).toEqual({
+      cantidad: 1,
+      total_cents: 12100,
+    });
     expect(statement.body.data.statement.aprobados.cantidad).toBe(0);
   });
 
   it("un periodo inválido responde 422", async () => {
-    const res = await handlers["ledger/statement"]({ _authHeader: `Bearer ${clientToken}`, periodo: "2025-99" });
+    const res = await handlers["ledger/statement"]({
+      _authHeader: `Bearer ${clientToken}`,
+      periodo: "2025-99",
+    });
     expect(res._statusCode).toBe(422);
   });
 
