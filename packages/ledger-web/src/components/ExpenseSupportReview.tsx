@@ -2,8 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ApiRequestError,
-  apiPost,
   confirmExpenseSupport,
+  downloadExpenseSupport,
   extractExpenseSupport,
   uploadExpenseSupport,
 } from "../api";
@@ -23,6 +23,7 @@ interface SupportExpense {
   concepto: string;
   categoria_id?: number;
   con_soporte?: boolean;
+  expense_support?: ExpenseSupport | null;
 }
 
 interface EditableDraft {
@@ -55,10 +56,10 @@ function draftForExpense(
   };
 }
 
-function routeForExpense(role: "client" | "accountant"): string {
-  return role === "accountant"
-    ? "ledger/accountant/expenses/update"
-    : "ledger/expenses/update";
+function base64ToObjectUrl(content: string, mimeType: string): string {
+  const binary = atob(content);
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
 }
 
 export function ExpenseSupportReview({
@@ -79,8 +80,14 @@ export function ExpenseSupportReview({
   const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [support, setSupport] = useState<ExpenseSupport | null>(null);
-  const [draft, setDraft] = useState<EditableDraft | null>(null);
+  const [support, setSupport] = useState<ExpenseSupport | null>(
+    () => expense.expense_support ?? null,
+  );
+  const [draft, setDraft] = useState<EditableDraft | null>(() =>
+    expense.expense_support?.draft
+      ? draftForExpense(expense.expense_support.draft, expense)
+      : null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,6 +97,38 @@ export function ExpenseSupportReview({
     },
     [previewUrl],
   );
+
+  useEffect(() => {
+    const persisted = expense.expense_support ?? null;
+    setSupport(persisted);
+    setDraft(
+      persisted?.draft ? draftForExpense(persisted.draft, expense) : null,
+    );
+    setFile(null);
+    setPreviewUrl(null);
+  }, [expense.id, expense.expense_support]);
+
+  useEffect(() => {
+    if (!support || previewUrl) return;
+    let cancelled = false;
+    void downloadExpenseSupport(token, role, support.id, tenantId)
+      .then((downloaded) => {
+        if (!cancelled) {
+          setPreviewUrl(
+            base64ToObjectUrl(
+              downloaded.content_base64,
+              downloaded.support.mime_type,
+            ),
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError("expenseSupport.downloadFailed");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewUrl, role, support, tenantId, token]);
 
   function chooseFile(next: File | null) {
     setError(null);
@@ -194,25 +233,23 @@ export function ExpenseSupportReview({
     }
     setBusy(true);
     setError(null);
-    const tenantBody = role === "accountant" ? { tenant_id: tenantId } : {};
-    const expenseBody = {
-      ...tenantBody,
-      id: expense.id,
-      fecha: draft.fecha,
-      importe_cents: amountCents,
-      tasa_btw: draft.tasa_btw,
-      concepto: draft.concepto.trim(),
-      categoria_id: draft.categoria_id,
-      con_soporte: true,
-    };
     try {
       const confirmed = await confirmExpenseSupport(
         token,
         role,
-        { support_id: support.id },
+        {
+          support_id: support.id,
+          draft: {
+            fecha: draft.fecha,
+            importe_cents: amountCents,
+            tasa_btw: draft.tasa_btw,
+            concepto: draft.concepto.trim(),
+            categoria_id: draft.categoria_id,
+            confidence: draft.confidence,
+          },
+        },
         tenantId,
       );
-      await apiPost(routeForExpense(role), expenseBody, token);
       setSupport(confirmed.support);
       onChanged?.();
     } catch {

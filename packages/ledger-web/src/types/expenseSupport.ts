@@ -48,6 +48,16 @@ export interface ExpenseSupportUploadInput {
 
 export interface ExpenseSupportActionInput {
   support_id: number;
+  draft: ExpenseSupportConfirmationDraft;
+}
+
+export interface ExpenseSupportConfirmationDraft {
+  fecha: string;
+  importe_cents: number;
+  tasa_btw: 0 | 9 | 21;
+  concepto: string;
+  categoria_id: number;
+  confidence: number | null;
 }
 
 export interface ExpenseSupportApiResult {
@@ -57,6 +67,10 @@ export interface ExpenseSupportApiResult {
 
 export interface ExpenseSupportExtractionResult extends ExpenseSupportApiResult {
   extraction: ExpenseSupportExtraction;
+}
+
+export interface ExpenseSupportDownloadResult extends ExpenseSupportApiResult {
+  content_base64: string;
 }
 
 export interface ExpenseSupportConfirmationResult extends ExpenseSupportApiResult {

@@ -14,8 +14,10 @@ import {
 } from "../atoms/expenseRules.js";
 import {
   canTransitionExpenseSupport,
+  ExpenseSupportConfirmedDraftSchema,
   ExpenseSupportDraftSchema,
   ExpenseSupportStatusSchema,
+  type ExpenseSupportConfirmedDraft,
   type ExpenseSupportDraft,
   type ExpenseSupportStatus,
   type ValidatedExpenseSupport,
@@ -57,6 +59,7 @@ export interface Expense {
   nota_anulacion: string | null;
   anulado_por: string | null;
   anulado_en: string | null;
+  expense_support?: ExpenseSupport | null;
 }
 
 export interface ExpenseSupport {
@@ -420,6 +423,7 @@ export class ExpenseMolecule implements IMolecule {
   confirmExpenseSupport(
     supportId: number,
     confirmer: string,
+    reviewedDraft?: ExpenseSupportConfirmedDraft,
   ): { support: ExpenseSupport; expense: Expense } {
     const current = this.requireExpenseSupport(supportId);
     if (current.status !== "DRAFT_READY" || !current.draft) {
@@ -435,7 +439,10 @@ export class ExpenseMolecule implements IMolecule {
         "Solo se puede confirmar soporte de un gasto pendiente",
       );
     }
-    const draft = current.draft;
+    const draft = reviewedDraft
+      ? ExpenseSupportConfirmedDraftSchema.parse(reviewedDraft)
+      : current.draft;
+    this.assertCategoryExists(draft.categoria_id ?? expense.categoria_id);
     this.db.transaction(() => {
       const fields: string[] = [];
       const values: Array<string | number> = [];
@@ -456,7 +463,6 @@ export class ExpenseMolecule implements IMolecule {
         values.push(draft.concepto);
       }
       if (draft.categoria_id !== null) {
-        this.assertCategoryExists(draft.categoria_id);
         fields.push("categoria_id = ?");
         values.push(draft.categoria_id);
       }
@@ -467,11 +473,17 @@ export class ExpenseMolecule implements IMolecule {
           )
           .run(...values, expense.id);
       }
-      this.db
+      const confirmation = this.db
         .prepare(
-          "UPDATE gasto_soportes SET status = 'CONFIRMED', confirmed_by = ?, confirmed_en = datetime('now') WHERE id = ? AND status = 'DRAFT_READY'",
+          "UPDATE gasto_soportes SET draft_json = ?, status = 'CONFIRMED', confirmed_by = ?, confirmed_en = datetime('now') WHERE id = ? AND status = 'DRAFT_READY'",
         )
-        .run(confirmer, supportId);
+        .run(JSON.stringify(draft), confirmer, supportId);
+      if (confirmation.changes !== 1) {
+        throw new ExpenseRuleError(
+          "NOT_ALLOWED",
+          "El soporte ya no está listo para confirmar",
+        );
+      }
     })();
     return {
       support: this.requireExpenseSupport(supportId),
@@ -528,7 +540,19 @@ export class ExpenseMolecule implements IMolecule {
             .prepare("SELECT * FROM gastos ORDER BY fecha DESC, id DESC")
             .all()
     ) as ExpenseRow[];
-    return rows.map(toExpense);
+    return rows.map((row) => ({
+      ...toExpense(row),
+      expense_support: this.latestExpenseSupport(row.id),
+    }));
+  }
+
+  private latestExpenseSupport(expenseId: number): ExpenseSupport | null {
+    const row = this.db
+      .prepare(
+        "SELECT * FROM gasto_soportes WHERE gasto_id = ? ORDER BY id DESC LIMIT 1",
+      )
+      .get(expenseId) as ExpenseSupportRow | undefined;
+    return row ? toExpenseSupport(row) : null;
   }
 
   getExpense(id: number): Expense | null {

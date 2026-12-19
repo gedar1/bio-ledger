@@ -422,7 +422,13 @@ export function ReviewPage({
                     {e.estado === "PENDIENTE" && (
                       <div className="flex flex-wrap gap-2">
                         <button
-                          className={primary}
+                          className={`${primary} disabled:cursor-not-allowed disabled:opacity-50`}
+                          disabled={e.expense_support?.status !== "CONFIRMED"}
+                          title={
+                            e.expense_support?.status === "CONFIRMED"
+                              ? undefined
+                              : t("expenseSupport.pendingNotice")
+                          }
                           onClick={() => void decide(e.id, "APROBADO")}
                         >
                           {t("review.approve")}

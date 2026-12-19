@@ -80,19 +80,30 @@ describe("ExpenseMolecule expense support", () => {
       validateExpenseSupportBytes(png),
       "CLIENT",
     );
+    const categoryId = store.listCategories()[1].id;
     store.saveExpenseSupportDraft(support.id, {
       fecha: "2025-03-11",
       importe_cents: 1500,
-      tasa_btw: null,
-      concepto: "Papel confirmado",
-      categoria_id: null,
+      tasa_btw: 9,
+      concepto: "Papel extraído",
+      categoria_id: categoryId,
       confidence: 0.8,
     });
-    const result = store.confirmExpenseSupport(support.id, "contador");
+    const result = store.confirmExpenseSupport(support.id, "contador", {
+      fecha: "2025-03-12",
+      importe_cents: 1750,
+      tasa_btw: 0,
+      concepto: "Papel confirmado",
+      categoria_id: store.listCategories()[0].id,
+      confidence: 0.9,
+    });
     expect(result.support.status).toBe("CONFIRMED");
-    expect(result.expense.fecha).toBe("2025-03-11");
-    expect(result.expense.importe_cents).toBe(1500);
-    expect(result.expense.tasa_btw).toBe(21);
+    expect(result.support.draft?.importe_cents).toBe(1750);
+    expect(result.expense.fecha).toBe("2025-03-12");
+    expect(result.expense.importe_cents).toBe(1750);
+    expect(result.expense.tasa_btw).toBe(0);
+    expect(result.expense.concepto).toBe("Papel confirmado");
+    expect(result.expense.categoria_id).toBe(store.listCategories()[0].id);
     expect(result.expense.estado).toBe("PENDIENTE");
     expect(() => store.confirmExpenseSupport(support.id, "contador")).toThrow(
       ExpenseRuleError,

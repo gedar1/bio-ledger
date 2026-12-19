@@ -2,6 +2,7 @@ import type {
   ExpenseSupportActionInput,
   ExpenseSupportApiResult,
   ExpenseSupportConfirmationResult,
+  ExpenseSupportDownloadResult,
   ExpenseSupportExtractionResult,
   ExpenseSupportMimeType,
   ExpenseSupportUploadInput,
@@ -125,6 +126,19 @@ export function confirmExpenseSupport(
   return apiPost<ExpenseSupportConfirmationResult>(
     supportRoute(role, "confirm"),
     withTenant(role, tenantId, input),
+    token,
+  );
+}
+
+export function downloadExpenseSupport(
+  token: string,
+  role: ExpenseSupportRole,
+  supportId: number,
+  tenantId?: string,
+): Promise<ExpenseSupportDownloadResult> {
+  return apiPost<ExpenseSupportDownloadResult>(
+    supportRoute(role, "download"),
+    withTenant(role, tenantId, { support_id: supportId }),
     token,
   );
 }

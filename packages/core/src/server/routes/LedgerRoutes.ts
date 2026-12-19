@@ -286,6 +286,7 @@ export function setupLedgerRoutes(
         const result = (await storeFor(tenantId)).confirmExpenseSupport(
           input.support_id,
           "CLIENT",
+          input.draft,
         );
         return respond(200, successEnvelope(result));
       } catch (error: unknown) {
@@ -443,6 +444,7 @@ export function setupLedgerRoutes(
         const result = (await storeFor(tenantId)).confirmExpenseSupport(
           input.support_id,
           "ACCOUNTANT",
+          input.draft,
         );
         return respond(
           200,

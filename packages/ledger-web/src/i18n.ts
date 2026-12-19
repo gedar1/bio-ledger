@@ -85,6 +85,7 @@ const resources = {
         providerUnavailable:
           "TypeSafe/Jev is momenteel niet beschikbaar. Controleer later opnieuw.",
         confirmationFailed: "De velden konden niet worden bevestigd.",
+        downloadFailed: "Het originele bewijs kon niet worden geladen.",
         status: {
           UPLOADED: "Geüpload",
           EXTRACTION_UNAVAILABLE: "Uitlezen niet beschikbaar",
@@ -268,6 +269,7 @@ const resources = {
         providerUnavailable:
           "TypeSafe/Jev no está disponible. Inténtalo más tarde.",
         confirmationFailed: "No se pudieron confirmar los campos.",
+        downloadFailed: "No se pudo cargar el soporte original.",
         status: {
           UPLOADED: "Subido",
           EXTRACTION_UNAVAILABLE: "Extracción no disponible",
@@ -449,6 +451,7 @@ const resources = {
         extractionFailed: "The support image was saved, but extraction failed.",
         providerUnavailable: "TypeSafe/Jev is unavailable. Try again later.",
         confirmationFailed: "The fields could not be confirmed.",
+        downloadFailed: "The original support could not be loaded.",
         status: {
           UPLOADED: "Uploaded",
           EXTRACTION_UNAVAILABLE: "Extraction unavailable",

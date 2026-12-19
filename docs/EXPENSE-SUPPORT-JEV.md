@@ -15,7 +15,7 @@ The application limit is 8 MiB per image, below TypeSafe's documented 16 MiB/ima
 - `UPLOADED`: immutable original is stored; the expense remains `PENDIENTE`.
 - `EXTRACTION_UNAVAILABLE`: the provider capability gate recorded that extraction was unavailable. This does not alter expense fields.
 - `DRAFT_READY`: a typed draft exists, but it is not trusted data and does not alter expense fields.
-- `CONFIRMED`: the user/accountant explicitly confirmed the draft. Only non-null fields from that still-pending draft are written, and the expense remains pending until the accountant separately approves it.
+- `CONFIRMED`: the user/accountant explicitly confirmed the reviewed draft. The reviewed values and support audit state are written in one SQLite transaction, only while the expense is still pending; the expense remains pending until the accountant separately approves it.
 
 Approval is blocked while an attached support has a non-confirmed status. Extraction success, if enabled in a later change, will never approve an expense. Original bytes are immutable and downloads pass through the same tenant/account ownership checks. Credentials stay server-side; no `TYPESAFE_API_KEY` is sent to the browser.
 
@@ -26,7 +26,7 @@ Client endpoints:
 - `POST /api/ledger/expenses/support/confirm`
 - `POST /api/ledger/expenses/support/download`
 
-Accountant endpoints use the same suffix under `ledger/accountant/expenses/support/*` and require `tenant_id`; ownership is checked with `accountOwnsTenant`. Upload JSON has `expense_id`, optional `filename`/`mime_type`, and `content_base64`. Extract, confirm, and download use `support_id`.
+Accountant endpoints use the same suffix under `ledger/accountant/expenses/support/*` and require `tenant_id`; ownership is checked with `accountOwnsTenant`. Upload JSON has `expense_id`, optional `filename`/`mime_type`, and `content_base64`. Extract and download use `support_id`; confirm uses `support_id` plus the validated reviewed `draft` fields.
 
 ## TypeSafe capability gate
 
@@ -36,7 +36,7 @@ The current repository uses `@typesafe-ai/sdk` 0.6.0, whose declarations do not 
 
 ## Ledger-web review flow
 
-`ExpenseSupportReview` is mounted on pending expenses in the client expense list, accountant review page, accountant pending panel, and the existing accountant expense-capture form when the accountant marks that new expense as having support. The browser rejects non-PNG/JPEG files and files over 8 MiB before upload. After upload it keeps a local preview of the original, calls extraction, shows the typed fields and confidence as an editable draft, and requires an explicit confirmation click. The confirm action updates fields only after confirmation and leaves the expense `PENDIENTE`; accountant approval remains a separate action. The frontend sends no provider credentials.
+`ExpenseSupportReview` is mounted on pending expenses in the client expense list, accountant review page, accountant pending panel, and the existing accountant expense-capture form when the accountant marks that new expense as having support. The browser rejects non-PNG/JPEG files and files over 8 MiB before upload. After upload it keeps a local preview of the original, calls extraction, shows the typed fields and confidence as an editable draft, and requires an explicit confirmation click. The confirm action sends the edited typed values to the server as one validated operation. The server writes the reviewed values and marks the support `CONFIRMED` atomically, so a failed request cannot leave confirmed metadata beside stale expense fields. After a refresh, list responses include the latest support metadata and the UI reloads the preserved original image from the tenant-scoped download route. Accountant approval remains a separate action and is disabled in the UI until support is confirmed; the backend guard remains authoritative.
 
 The manual UI flow is:
 

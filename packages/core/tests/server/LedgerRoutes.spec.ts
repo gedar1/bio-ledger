@@ -9,6 +9,7 @@ import { TenantRegistryService } from "../../src/server/services/TenantRegistryS
 import { TenantAuthService } from "../../src/server/services/TenantAuthService.js";
 import { setupLedgerRoutes } from "../../src/server/routes/LedgerRoutes.js";
 import { buildTokenVerifier } from "../../src/server/middleware/requestAccess.js";
+import { MAX_EXPENSE_SUPPORT_BYTES } from "../../src/atoms/expenseSupport.js";
 
 type Handler = (
   params?: unknown,
@@ -220,6 +221,99 @@ describe("rutas de gastos", () => {
       _authHeader: `Bearer ${clientToken}`,
     });
     expect(pending.body.data.expenses[0].estado).toBe("PENDIENTE");
+    expect(pending.body.data.expenses[0].expense_support.status).toBe(
+      "EXTRACTION_UNAVAILABLE",
+    );
+  });
+
+  it("rechaza formatos malformados y cargas que superan el límite", async () => {
+    const categoryId = (
+      await handlers["ledger/categories/list"]({
+        _authHeader: `Bearer ${clientToken}`,
+      })
+    ).body.data.categories[0].id;
+    const created = await handlers["ledger/expenses/create"]({
+      _authHeader: `Bearer ${clientToken}`,
+      ...gasto,
+      categoria_id: categoryId,
+    });
+    const malformed = await handlers["ledger/expenses/support/upload"]({
+      _authHeader: `Bearer ${clientToken}`,
+      expense_id: created.body.data.expense.id,
+      content_base64: Buffer.from("not-an-image").toString("base64"),
+    });
+    expect(malformed._statusCode).toBe(422);
+    expect(malformed.body.error.code).toBe("IMAGE_FORMAT_INVALID");
+
+    const oversized = await handlers["ledger/expenses/support/upload"]({
+      _authHeader: `Bearer ${clientToken}`,
+      expense_id: created.body.data.expense.id,
+      content_base64: Buffer.alloc(MAX_EXPENSE_SUPPORT_BYTES + 1).toString(
+        "base64",
+      ),
+    });
+    expect(oversized._statusCode).toBe(422);
+    expect(oversized.body.error.code).toBe("IMAGE_SIZE_INVALID");
+  });
+
+  it("no permite descargar el soporte desde otro tenant", async () => {
+    const categoryId = (
+      await handlers["ledger/categories/list"]({
+        _authHeader: `Bearer ${clientToken}`,
+      })
+    ).body.data.categories[0].id;
+    const created = await handlers["ledger/expenses/create"]({
+      _authHeader: `Bearer ${clientToken}`,
+      ...gasto,
+      categoria_id: categoryId,
+    });
+    const content = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48,
+      0x44, 0x52, 0, 0, 0, 2, 0, 0, 0, 3,
+    ]);
+    const uploaded = await handlers["ledger/expenses/support/upload"]({
+      _authHeader: `Bearer ${clientToken}`,
+      expense_id: created.body.data.expense.id,
+      content_base64: content.toString("base64"),
+    });
+    const otherClientToken = tenantAuth.issueTenantToken(
+      "cliente-b",
+      "domain",
+      "operator",
+    ).token;
+    const denied = await handlers["ledger/expenses/support/download"]({
+      _authHeader: `Bearer ${otherClientToken}`,
+      support_id: uploaded.body.data.support.id,
+    });
+    expect(denied._statusCode).toBe(404);
+  });
+
+  it("exige los campos revisados antes de confirmar el soporte", async () => {
+    const categoryId = (
+      await handlers["ledger/categories/list"]({
+        _authHeader: `Bearer ${clientToken}`,
+      })
+    ).body.data.categories[0].id;
+    const created = await handlers["ledger/expenses/create"]({
+      _authHeader: `Bearer ${clientToken}`,
+      ...gasto,
+      categoria_id: categoryId,
+    });
+    const content = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48,
+      0x44, 0x52, 0, 0, 0, 2, 0, 0, 0, 3,
+    ]);
+    const uploaded = await handlers["ledger/expenses/support/upload"]({
+      _authHeader: `Bearer ${clientToken}`,
+      expense_id: created.body.data.expense.id,
+      content_base64: content.toString("base64"),
+    });
+    const confirmed = await handlers["ledger/expenses/support/confirm"]({
+      _authHeader: `Bearer ${clientToken}`,
+      support_id: uploaded.body.data.support.id,
+    });
+    expect(confirmed._statusCode).toBe(422);
+    expect(confirmed.body.error.code).toBe("VALIDATION_ERROR");
   });
 
   it("bloquea soporte de un tenant ajeno y registra la compuerta", async () => {
