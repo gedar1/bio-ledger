@@ -139,8 +139,8 @@ export const JevEvaluationPanel: FC<JevEvaluationPanelProps> = ({
   return (
     <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-100 shadow-sm">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-serif text-2xl text-white">Evaluación de Jev</h2>
+        <div className="flex flex-row gap-4 items-center">
+          <h2 className="font-serif text-xl text-white">Evaluación de Jev</h2>
           <p className="text-xs text-slate-400">
             Catálogo: {result?.toolCount ?? "-"} herramientas · Umbral:{" "}
             {result?.threshold ?? 0.7}
@@ -153,7 +153,7 @@ export const JevEvaluationPanel: FC<JevEvaluationPanelProps> = ({
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
         >
           <Play size={14} />
-          {running ? "Ejecutando..." : "Ejecutar evaluación"}
+          {running ? "Ejecutando..." : "Ejecutar"}
         </button>
       </header>
 
@@ -162,23 +162,22 @@ export const JevEvaluationPanel: FC<JevEvaluationPanelProps> = ({
           value={candidateName}
           onChange={(event) => onCandidateNameChange(event.target.value)}
           placeholder="Nombre de tool candidata"
-          className="rounded border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
+          className="rounded border border-slate-700 bg-slate-900 px-3 py-1 text-xs text-slate-100 placeholder:text-slate-500"
         />
-        <textarea
-          value={candidateDescription}
-          onChange={(event) => onCandidateDescriptionChange(event.target.value)}
-          rows={2}
-          placeholder="Descripción experimental para Jev"
-          className="resize-y rounded border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
+        <input
+          value={manualMessage}
+          onChange={(event) => setManualMessage(event.target.value)}
+          placeholder="Pregunta manual para Jev, por ejemplo: evolución mensual del tercer trimestre de cliente-vivo"
+          className="min-w-0 flex-1 resize-y rounded border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
         />
       </div>
 
       <div className="mb-4 flex gap-2 rounded-lg border border-cyan-900 bg-slate-950 p-3">
         <textarea
-          value={manualMessage}
-          onChange={(event) => setManualMessage(event.target.value)}
+          value={candidateDescription}
+          onChange={(event) => onCandidateDescriptionChange(event.target.value)}
           rows={2}
-          placeholder="Pregunta manual para Jev, por ejemplo: evolución mensual del tercer trimestre de cliente-vivo"
+          placeholder="Descripción experimental para Jev"
           className="min-w-0 flex-1 resize-y rounded border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500"
         />
         <button

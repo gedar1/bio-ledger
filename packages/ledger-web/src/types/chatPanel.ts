@@ -53,6 +53,9 @@ export interface ChatPanelProps {
   endpoint?: string;
   /** Campos extra que viajan con cada mensaje. */
   extraBody?: Record<string, unknown>;
+  /** Permite conservar el chat montado mientras se contrae el panel. */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 /** Tabla que el backend envía junto a la respuesta. Los importes llegan ya formateados. */

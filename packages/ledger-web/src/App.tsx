@@ -43,7 +43,7 @@ function Shell({
 
   function logout() {
     clearSession();
-    navigate("/login", { replace: true });
+    void navigate("/login", { replace: true });
   }
 
   function changeLanguage(lang: (typeof LANGUAGES)[number]) {
@@ -57,16 +57,14 @@ function Shell({
   return (
     <div className="min-h-screen bg-canvas">
       <header className="border-b border-hairline-soft">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <div className="mx-auto flex max-w-8xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-8">
             <img className="w-24" src={logo} alt="Bio Ledger" />
             <nav className="flex gap-6">
               {session.role === "accountant" ? (
-                <>
-                  <NavLink to="/contador/asistente" className={link}>
-                    {t("nav.clients")}
-                  </NavLink>
-                </>
+                <NavLink to="/contador/asistente" className={link}>
+                  {t("nav.clients")}
+                </NavLink>
               ) : (
                 <>
                   <NavLink to="/cliente/gastos" className={link}>
@@ -125,7 +123,9 @@ function AccountantRoute({ session }: Readonly<{ session: Session | null }>) {
 }
 
 /** Estado de cuenta de un cliente, visto por el contador. */
-function AccountantStatementRoute({ session }: { session: Session | null }) {
+function AccountantStatementRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   const { tenantId = "" } = useParams();
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
@@ -142,7 +142,9 @@ function AccountantStatementRoute({ session }: { session: Session | null }) {
 }
 
 /** Estado de cuenta del propio cliente. */
-function ClientStatementRoute({ session }: { session: Session | null }) {
+function ClientStatementRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "client")
     return <Navigate to="/contador/clientes" replace />;
@@ -154,7 +156,9 @@ function ClientStatementRoute({ session }: { session: Session | null }) {
 }
 
 /** Chat del cliente con el asistente. */
-function AccountantChatRoute({ session }: { session: Session | null }) {
+function AccountantChatRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
     return <Navigate to="/cliente/gastos" replace />;
@@ -177,7 +181,9 @@ function ClientChatRoute({ session }: Readonly<{ session: Session | null }>) {
 }
 
 /** Revisión de un cliente de la cuenta del contador. */
-function AccountantReviewRoute({ session }: { session: Session | null }) {
+function AccountantReviewRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   const { tenantId = "" } = useParams();
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")

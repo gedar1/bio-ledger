@@ -8,9 +8,8 @@ import {
   LOCALE,
   chartDataOf,
   chartKindsOf,
-  type ChartKind,
 } from "@/shared/utils";
-import type { ChatCell, ValueFormat } from "@/types";
+import type { ChartKind, ChatCell, ValueFormat } from "@/types";
 import { useTranslation } from "react-i18next";
 
 interface TableProps {
@@ -77,7 +76,7 @@ const Table = ({
   return (
     <section
       id={`table-${titleKey}`}
-      className="flex flex-col h-fit gap-3 rounded-lg border border-hairline-soft p-6"
+      className="flex flex-col h-fit gap-3 rounded-lg border w-full border-hairline-soft p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-3">

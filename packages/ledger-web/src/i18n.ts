@@ -66,6 +66,8 @@ const resources = {
       expenseSupport: {
         title: "Bewijs en extractie",
         upload: "Uploaden en uitlezen",
+        attach: "Bewijs toevoegen",
+        view: "Bewijs bekijken",
         processing: "Bezig…",
         original: "Origineel bewijs",
         reviewTitle: "Geëxtraheerd concept controleren",
@@ -251,7 +253,9 @@ const resources = {
       },
       expenseSupport: {
         title: "Soporte y extracción",
-        upload: "Subir y extraer",
+        upload: "Subir soporte",
+        attach: "Adjuntar soporte",
+        view: "Ver soporte",
         processing: "Procesando…",
         original: "Soporte original",
         reviewTitle: "Revisa el borrador extraído",
@@ -437,7 +441,9 @@ const resources = {
       },
       expenseSupport: {
         title: "Support and extraction",
-        upload: "Upload and extract",
+        upload: "Upload support",
+        attach: "Attach support",
+        view: "View support",
         processing: "Processing…",
         original: "Original support",
         reviewTitle: "Review extracted draft",

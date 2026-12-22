@@ -6,3 +6,4 @@ export * from "./pendingExpenses";
 export * from "./expenseSupport";
 export * from "./helpersTypes";
 export * from "./chatPanel";
+export * from "./chartsTypes";
