@@ -146,6 +146,7 @@ const resources = {
       chat: {
         title: "Assistent",
         empty: "Stel een vraag over je uitgaven of je overzicht.",
+        emptyView: "Kies een sectie of vraag de assistent om een overzicht.",
         you: "Jij",
         assistant: "Assistent",
         thinking: "Bezig met antwoorden…",
@@ -334,6 +335,7 @@ const resources = {
       chat: {
         title: "Asistente",
         empty: "Pregunta sobre tus gastos o tu estado de cuenta.",
+        emptyView: "Elige una sección o pide al asistente un resumen.",
         you: "Tú",
         assistant: "Asistente",
         thinking: "Preparando la respuesta…",
@@ -520,6 +522,7 @@ const resources = {
       chat: {
         title: "Assistant",
         empty: "Ask about your expenses or your statement.",
+        emptyView: "Choose a section or ask the assistant for a summary.",
         you: "You",
         assistant: "Assistant",
         thinking: "Preparing the answer…",

@@ -19,10 +19,9 @@ import {
   type Session,
 } from "./shared";
 import {
+  ClientAssistantPage,
   AccountantChatPage,
-  ChatPage,
   ClientsPage,
-  ExpensesPage,
   LoginPage,
   ReviewPage,
   StatementPage,
@@ -66,17 +65,9 @@ function Shell({
                   {t("nav.clients")}
                 </NavLink>
               ) : (
-                <>
-                  <NavLink to="/cliente/gastos" className={link}>
-                    {t("nav.expenses")}
-                  </NavLink>
-                  <NavLink to="/cliente/estado" className={link}>
-                    {t("nav.statement")}
-                  </NavLink>
-                  <NavLink to="/cliente/chat" className={link}>
-                    {t("nav.chat")}
-                  </NavLink>
-                </>
+                <NavLink to="/cliente/asistente" className={link}>
+                  {t("nav.chat")}
+                </NavLink>
               )}
             </nav>
           </div>
@@ -114,7 +105,7 @@ function Shell({
 function AccountantRoute({ session }: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
-    return <Navigate to="/cliente/gastos" replace />;
+    return <Navigate to="/cliente/asistente" replace />;
   return (
     <Shell session={session}>
       <ClientsPage token={session.token} />
@@ -129,7 +120,7 @@ function AccountantStatementRoute({
   const { tenantId = "" } = useParams();
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
-    return <Navigate to="/cliente/gastos" replace />;
+    return <Navigate to="/cliente/asistente" replace />;
   return (
     <Shell session={session}>
       <StatementPage
@@ -141,27 +132,13 @@ function AccountantStatementRoute({
   );
 }
 
-/** Estado de cuenta del propio cliente. */
-function ClientStatementRoute({
-  session,
-}: Readonly<{ session: Session | null }>) {
-  if (!session) return <Navigate to="/login" replace />;
-  if (session.role !== "client")
-    return <Navigate to="/contador/clientes" replace />;
-  return (
-    <Shell session={session}>
-      <StatementPage role="client" token={session.token} />
-    </Shell>
-  );
-}
-
 /** Chat del cliente con el asistente. */
 function AccountantChatRoute({
   session,
 }: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
-    return <Navigate to="/cliente/gastos" replace />;
+    return <Navigate to="/cliente/asistente" replace />;
   return (
     <Shell session={session}>
       <AccountantChatPage token={session.token} />
@@ -169,13 +146,15 @@ function AccountantChatRoute({
   );
 }
 
-function ClientChatRoute({ session }: Readonly<{ session: Session | null }>) {
+function ClientAssistantRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "client")
-    return <Navigate to="/contador/clientes" replace />;
+    return <Navigate to="/contador/asistente" replace />;
   return (
     <Shell session={session}>
-      <ChatPage token={session.token} />
+      <ClientAssistantPage token={session.token} />
     </Shell>
   );
 }
@@ -187,22 +166,10 @@ function AccountantReviewRoute({
   const { tenantId = "" } = useParams();
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
-    return <Navigate to="/cliente/gastos" replace />;
+    return <Navigate to="/cliente/asistente" replace />;
   return (
     <Shell session={session}>
       <ReviewPage token={session.token} tenantId={tenantId} />
-    </Shell>
-  );
-}
-
-/** Solo entra un token de cliente; sin cambio de contraseña pendiente. */
-function ClientRoute({ session }: Readonly<{ session: Session | null }>) {
-  if (!session) return <Navigate to="/login" replace />;
-  if (session.role !== "client")
-    return <Navigate to="/contador/clientes" replace />;
-  return (
-    <Shell session={session}>
-      <ExpensesPage token={session.token} />
     </Shell>
   );
 }
@@ -223,16 +190,20 @@ export default function App() {
           element={<AccountantReviewRoute session={session} />}
         />
         <Route
+          path="/cliente/asistente"
+          element={<ClientAssistantRoute session={session} />}
+        />
+        <Route
           path="/cliente/gastos"
-          element={<ClientRoute session={session} />}
+          element={<Navigate to="/cliente/asistente" replace />}
         />
         <Route
           path="/cliente/estado"
-          element={<ClientStatementRoute session={session} />}
+          element={<Navigate to="/cliente/asistente" replace />}
         />
         <Route
           path="/cliente/chat"
-          element={<ClientChatRoute session={session} />}
+          element={<Navigate to="/cliente/asistente" replace />}
         />
         <Route
           path="/contador/clientes/:tenantId/estado"
@@ -250,7 +221,7 @@ export default function App() {
                 session
                   ? session.role === "accountant"
                     ? "/contador/clientes"
-                    : "/cliente/gastos"
+                    : "/cliente/asistente"
                   : "/login"
               }
               replace
