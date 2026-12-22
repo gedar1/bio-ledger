@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost, ApiRequestError } from "../api";
-import { eur, periodFrom } from "../shared";
+import { CardInfo, eur, periodFrom } from "../shared";
 import type { PeriodKind } from "../types";
 
 interface StatementData {
@@ -75,9 +75,38 @@ export function AccountantStatementPanel({
   const field =
     "h-10 rounded-lg border border-hairline-strong bg-canvas px-3 text-sm text-ink";
 
+  const summaryCards = [
+    {
+      id: "approved",
+      label: "statement.approvedTotal",
+      value: eur(statement?.aprobados.total_cents ?? 0),
+      detail: `${statement?.aprobados.cantidad} ${t("statement.expensesCount")}`,
+      tone: "success" as const,
+    },
+    {
+      id: "pending",
+      label: "statement.pendingTotal",
+      value: eur(statement?.pendientes.total_cents ?? 0),
+      detail: `${statement?.pendientes.cantidad} ${t("statement.expensesCount")}`,
+      tone: "warning" as const,
+    },
+    {
+      id: "voided",
+      label: "statement.voidedTotal",
+      value: eur(statement?.anulados.total_cents ?? 0),
+      detail: `${statement?.anulados.cantidad} ${t("statement.expensesCount")}`,
+      tone: "neutral" as const,
+    },
+  ];
   return (
-    <section className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section
+      id="statement-component"
+      className="flex flex-col gap-5 rounded-lg border border-hairline-soft p-5"
+    >
+      <div
+        id="statement-component-header"
+        className="flex flex-wrap items-start justify-between gap-3"
+      >
         <div>
           <span className="font-serif text-2xl lg:text-lg">
             {t("statement.title")}
@@ -93,7 +122,10 @@ export function AccountantStatementPanel({
         </button>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div
+        id="statement-component-time-info"
+        className="flex flex-wrap items-end gap-3"
+      >
         <label className="flex flex-col gap-1 text-sm text-slate">
           {t("statement.kind")}
           <select
@@ -149,60 +181,58 @@ export function AccountantStatementPanel({
       {error && <p className="text-sm text-primary-deep">{error}</p>}
       {statement && (
         <>
-          <p className="text-sm text-steel">
+          <p
+            id="statement-component-time-infoSummary"
+            className="text-sm text-steel"
+          >
             {t("statement.range", {
               desde: statement.desde,
               hasta: statement.hasta,
             })}{" "}
             · {t("statement.onlyApproved")}
           </p>
-          <div className="grid gap-3 md:grid-cols-3">
-            <div className={panel}>
-              <p className="text-xs text-steel">
-                {t("statement.approvedTotal")}
-              </p>
-              <p className="mt-2 font-serif text-2xl tabular-nums">
-                {eur(statement.aprobados.total_cents)}
-              </p>
-              <p className="text-xs text-steel">
-                {statement.aprobados.cantidad} {t("statement.expensesCount")}
-              </p>
-            </div>
-            <div className={panel}>
-              <p className="text-xs text-steel">
-                {t("statement.pendingTotal")}
-              </p>
-              <p className="mt-2 font-serif text-2xl tabular-nums">
-                {eur(statement.pendientes.total_cents)}
-              </p>
-              <p className="text-xs text-steel">
-                {statement.pendientes.cantidad} {t("statement.expensesCount")}
-              </p>
-            </div>
-            <div className={panel}>
-              <p className="text-xs text-steel">{t("statement.voidedTotal")}</p>
-              <p className="mt-2 font-serif text-2xl tabular-nums">
-                {eur(statement.anulados.total_cents)}
-              </p>
-              <p className="text-xs text-steel">
-                {statement.anulados.cantidad} {t("statement.expensesCount")}
-              </p>
-            </div>
+          <hr />
+          <div
+            id="statement-component-cards_summary"
+            className="flex flex-row justify-baseline gap-4"
+          >
+            {summaryCards.map((card) => (
+              <CardInfo
+                key={card.id}
+                label={card.label}
+                value={card.value}
+                detail={card.detail}
+                tone={card.tone}
+              />
+            ))}
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className={panel}>
+          <hr />
+          <div className="flex gap-4 justify-start">
+            <CardInfo
+              key={t("statement.deductible")}
+              label={t("statement.deductible")}
+              value={eur(statement.aprobados.deducible_cents)}
+              tone="none"
+            />
+            <CardInfo
+              key={t("statement.noSupport")}
+              label={t("statement.noSupport")}
+              value={eur(statement.aprobados.sin_soporte_cents)}
+              tone="none"
+            />
+          </div>
+          {/* <div className={panel}>
               <p className="text-xs text-steel">{t("statement.deductible")}</p>
               <p className="mt-2 font-serif text-xl tabular-nums">
                 {eur(statement.aprobados.deducible_cents)}
               </p>
-            </div>
-            <div className={panel}>
-              <p className="text-xs text-steel">{t("statement.noSupport")}</p>
-              <p className="mt-2 font-serif text-xl tabular-nums">
-                {eur(statement.aprobados.sin_soporte_cents)}
-              </p>
-            </div>
-          </div>
+            </div> */}
+          {/* <div className={panel}>
+            <p className="text-xs text-steel">{t("statement.noSupport")}</p>
+            <p className="mt-2 font-serif text-xl tabular-nums">
+              {eur(statement.aprobados.sin_soporte_cents)}
+            </p>
+          </div> */}
           <div className="grid gap-4 md:grid-cols-2">
             <div className={panel}>
               <h4 className="text-sm font-medium">

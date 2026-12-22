@@ -28,6 +28,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   draftControls,
   endpoint = "chat",
   extraBody,
+  collapsed = false,
+  onToggleCollapse,
 }) => {
   const { t } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -145,14 +147,41 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     void send(message.text, message.id);
   }
 
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        aria-label="Abrir asistente"
+        title="Abrir asistente"
+        className="flex h-full min-h-0 w-full items-start justify-center rounded-lg border border-hairline-soft bg-canvas p-3 hover:bg-cream"
+      >
+        <img
+          src={BloubAttentif}
+          alt=""
+          aria-hidden="true"
+          className="h-12 w-12"
+        />
+      </button>
+    );
+  }
+
   return (
-    <section className="relative flex h-full  flex-col gap-6">
-      <img
-        src={BloubAttentif}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-4 right-4 h-12 w-12 -scale-x-100"
-      />
+    <section className="relative flex h-full flex-col gap-6">
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        aria-label="Contraer asistente"
+        title="Contraer asistente"
+        className="absolute right-3 top-3 z-10 rounded-full bg-canvas p-1 hover:bg-cream"
+      >
+        <img
+          src={BloubAttentif}
+          alt=""
+          aria-hidden="true"
+          className="h-8 w-8"
+        />
+      </button>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-lg border border-hairline-soft p-6">
         {messages.length === 0 && (
           <p className="text-sm text-steel">{t("chat.empty")}</p>

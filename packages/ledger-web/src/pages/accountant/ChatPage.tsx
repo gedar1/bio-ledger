@@ -129,6 +129,8 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   const [clearInputSignal, setClearInputSignal] = useState(0);
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [clientsPanelCollapsed, setClientsPanelCollapsed] = useState(false);
+  const [chatPanelCollapsed, setChatPanelCollapsed] = useState(false);
   const [overview, setOverview] = useState<AccountantOverview | null>(null);
   const [clientOverview, setClientOverview] =
     useState<AccountantClientOverview | null>(null);
@@ -176,6 +178,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
 
   const handleSelectClient = useCallback((tenantId: string) => {
     setSelectedClientId(tenantId);
+    setClientsPanelCollapsed(true);
     setShowPendingExpenses(false);
     setShowStatement(true);
     setShowApprovedExpenses(false);
@@ -348,6 +351,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
       onPendingClick={() => {
         setPendingWithoutSupport(false);
         setShowStatement(false);
+        setShowApprovedExpenses(false);
         setShowPendingExpenses(true);
         setView(null);
         setHasChatOutput(true);
@@ -380,15 +384,25 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
     <div id="main-page-accountant" className="flex flex-col gap-6">
       {/* <h2 className="font-serif text-3xl">{t("nav.chat")}</h2> */}
       <div
-        className="grid min-h-0 gap-6 lg:h-[calc(100vh-12rem)] lg:grid-cols-[minmax(200px,1fr)_minmax(0,1.35fr)_minmax(280px,1fr)]
- lg:items-stretch"
+        className={`grid min-h-0 gap-6 lg:h-[calc(100vh-12rem)] ${
+          clientsPanelCollapsed && chatPanelCollapsed
+            ? "lg:grid-cols-[56px_minmax(0,1.7fr)_56px]"
+            : clientsPanelCollapsed
+              ? "lg:grid-cols-[56px_minmax(0,1.35fr)_minmax(280px,1fr)]"
+              : chatPanelCollapsed
+                ? "lg:grid-cols-[minmax(200px,1fr)_minmax(0,1.7fr)_56px]"
+                : "lg:grid-cols-[minmax(200px,1fr)_minmax(0,1.35fr)_minmax(280px,1fr)]"
+        } lg:items-stretch`}
       >
         <AccountantClientPanel
           clients={clients}
           selectedClientId={selectedClientId}
           onSelect={handleSelectClient}
+          collapsed={clientsPanelCollapsed}
+          onToggleCollapse={() => setClientsPanelCollapsed((value) => !value)}
           onBack={() => {
             setSelectedClientId(null);
+            setClientsPanelCollapsed(false);
             setShowPendingExpenses(false);
             setShowStatement(false);
             setShowApprovedExpenses(false);
@@ -398,7 +412,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
         />
         <section
           id={`accountant-panel-info-${selectedClientId ?? "general"}`}
-          className="min-h-0 min-w-0 overflow-auto"
+          className="min-h-0 min-w-0 overflow-auto flex flex-col  "
         >
           {selectedClientId && clientOverview && (
             <div className="sticky top-0 z-30 bg-canvas ">
@@ -407,6 +421,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
                 onPendingClick={() => {
                   setPendingWithoutSupport(false);
                   setShowStatement(false);
+                  setShowApprovedExpenses(false);
                   setShowPendingExpenses(true);
                   setHasChatOutput(true);
                   setView(null);
@@ -415,6 +430,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
                 onWithoutSupportClick={() => {
                   setPendingWithoutSupport(true);
                   setShowStatement(false);
+                  setShowApprovedExpenses(false);
                   setShowPendingExpenses(true);
                   setHasChatOutput(true);
                   setView(null);
@@ -441,7 +457,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
           )}
           {centerContent}
         </section>
-        <div id="chat-accountant" className="h-full min-h-0 min-w-0">
+        <div id="chat-accountant" className="relative h-full min-h-0 min-w-0">
           <ChatPanel
             token={token}
             onView={(nextView) => {
@@ -471,6 +487,8 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
             extraBody={draftBody}
             clearInputSignal={clearInputSignal}
             endpoint="accountant/chat"
+            collapsed={chatPanelCollapsed}
+            onToggleCollapse={() => setChatPanelCollapsed((value) => !value)}
           />
         </div>
       </div>

@@ -103,16 +103,36 @@ export const DeveloperTools: FC<{
             onPointerUp={stopDragging}
             className="flex cursor-move touch-none items-center justify-between border-b border-slate-700 px-5 py-4"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
               <GripHorizontal size={18} className="text-slate-500" />
               <div>
-                <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-400">
-                  Desarrollo
-                </p>
                 <h2 className="font-serif text-2xl text-white">
                   BioCore Tools
                 </h2>
               </div>
+              <nav className="flex gap-2 ">
+                <button
+                  type="button"
+                  onClick={() => setTab("logs")}
+                  className={`rounded-lg px-3 py-2 text-sm ${tab === "logs" ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800"}`}
+                >
+                  Logs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("jev")}
+                  className={`rounded-lg px-3 py-2 text-sm ${tab === "jev" ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800"}`}
+                >
+                  Jev Lab
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("tools")}
+                  className={`rounded-lg px-3 py-2 text-sm ${tab === "tools" ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800"}`}
+                >
+                  Tools
+                </button>
+              </nav>
             </div>
             <button
               type="button"
@@ -123,29 +143,7 @@ export const DeveloperTools: FC<{
               <X size={18} />
             </button>
           </header>
-          <nav className="flex gap-2 border-b border-slate-700 px-5 py-3">
-            <button
-              type="button"
-              onClick={() => setTab("logs")}
-              className={`rounded-lg px-3 py-2 text-sm ${tab === "logs" ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800"}`}
-            >
-              Logs
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("jev")}
-              className={`rounded-lg px-3 py-2 text-sm ${tab === "jev" ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800"}`}
-            >
-              Jev Lab
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("tools")}
-              className={`rounded-lg px-3 py-2 text-sm ${tab === "tools" ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800"}`}
-            >
-              Tools
-            </button>
-          </nav>
+
           <div className="flex min-h-0 flex-1 p-4">
             {tab === "logs" ? <LogsPanel /> : null}
             {tab === "jev" ? (
