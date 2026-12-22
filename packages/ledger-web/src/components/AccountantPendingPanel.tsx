@@ -62,7 +62,7 @@ export function AccountantPendingPanel({
         "accountant/pending-expenses",
         {
           ...(tenantId ? { tenant_id: tenantId } : {}),
-          ...(withoutSupportOnly ? { without_support: true } : {}),
+          without_support: withoutSupportOnly,
         },
         token,
       );
@@ -76,7 +76,10 @@ export function AccountantPendingPanel({
     let cancelled = false;
     void apiPost<AccountantPendingExpenses>(
       "accountant/pending-expenses",
-      { ...(tenantId ? { tenant_id: tenantId } : {}) },
+      {
+        ...(tenantId ? { tenant_id: tenantId } : {}),
+        without_support: withoutSupportOnly,
+      },
       token,
     )
       .then((next) => {

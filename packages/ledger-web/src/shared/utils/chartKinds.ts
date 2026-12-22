@@ -1,13 +1,4 @@
-import type { ChatCell, ValueFormat } from "@/types";
-
-/** Tipos de gráfico que el front puede dibujar a partir de una tabla. */
-export type ChartKind = "bar" | "line" | "pie";
-
-export interface ChartData {
-  /** Formato de la primera columna: "month" (serie temporal) o "text" (categorías). */
-  dimensionFormat: ValueFormat;
-  series: { label: string; cents: number }[];
-}
+import type { ChartData, ChartKind, ChatCell, ValueFormat } from "@/types";
 
 const MAX_POINTS = 24;
 const MAX_PIE_SLICES = 8;
@@ -23,13 +14,16 @@ export function chartDataOf(
   const dimensionFormat = columns[0]?.format;
   if (dimensionFormat !== "month" && dimensionFormat !== "text") return null;
   const amountIndex = columns.findIndex((c) => c.format === "cents");
-  if (amountIndex < 1 || rows.length < 2 || rows.length > MAX_POINTS) return null;
+  if (amountIndex < 1 || rows.length < 2 || rows.length > MAX_POINTS)
+    return null;
+  const grouped = new Map<string, number>();
+  for (const row of rows) {
+    const label = String(row[0]);
+    grouped.set(label, (grouped.get(label) ?? 0) + Number(row[amountIndex]));
+  }
   return {
     dimensionFormat,
-    series: rows.map((row) => ({
-      label: String(row[0]),
-      cents: Number(row[amountIndex]),
-    })),
+    series: [...grouped.entries()].map(([label, cents]) => ({ label, cents })),
   };
 }
 
