@@ -14,12 +14,12 @@ Base técnica: el motor de `bio-template`, que se copió a `bio-ledger`. **`bio-
 - Gastos: el cliente los registra, el contador los revisa, corrige, aprueba, rechaza o anula.
 - Estado de cuenta mensual y trimestral, para el cliente y para el contador.
 - Chat del producto, dentro del MVP.
-- Interfaz en tres idiomas (nl, es, en). Pendiente de implementar.
+- Interfaz en tres idiomas (`nl`, `es`, `en`), con `nl` como idioma inicial. La infraestructura y los catálogos principales están implementados; la cobertura de textos se completa de forma incremental.
 
 **Fuera del MVP:**
 
-- Lectura de recibos con visión (OCR). Se define el proveedor después. El gasto ya guarda la referencia al archivo.
-- Clasificación automática con Jev.
+- Soportes de recibos en PNG/JPEG y extracción asistida de campos. La extracción propone un borrador y requiere revisión y confirmación manual.
+- Clasificación o aprobación automática con Jev. Jev puede ayudar a extraer datos, pero nunca decide la aprobación.
 - Exportación CSV.
 - Invitación por enlace de 48 horas y correo real. Por ahora el alta entrega una contraseña temporal en persona.
 - PWA y modo sin conexión.
@@ -58,21 +58,26 @@ Base técnica: el motor de `bio-template`, que se copió a `bio-ledger`. **`bio-
 
 **Gasto** (base del tenant):
 
-| Campo                                   | Notas                                                                |
-| --------------------------------------- | -------------------------------------------------------------------- |
-| fecha                                   | `AAAA-MM-DD`                                                         |
-| importe_cents                           | Entero en céntimos, con BTW incluido, como aparece en el recibo      |
-| tasa_btw                                | 0, 9 o 21. Va en cada gasto, no en la categoría                      |
-| concepto, categoría                     |                                                                      |
-| estado                                  | `PENDIENTE`, `APROBADO`, `RECHAZADO` o `ANULADO`                     |
-| con_soporte                             | Si hay factura o recibo que lo respalde. Por defecto `false`         |
-| nota_rechazo                            | Obligatoria al rechazar                                              |
-| nota_anulacion, anulado_por, anulado_en | Obligatorios al anular                                               |
-| creado_por                              | `CLIENT` o `ACCOUNTANT`                                              |
-| revisado_por, revisado_en               |                                                                      |
-| referencia_archivo                      | Ruta o identificador de la foto o imagen. El OCR queda fuera del MVP |
+| Campo                                   | Notas                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| fecha                                   | `AAAA-MM-DD`                                                                             |
+| importe_cents                           | Entero en céntimos, con BTW incluido, como aparece en el recibo                          |
+| tasa_btw                                | 0, 9 o 21. Va en cada gasto, no en la categoría                                          |
+| concepto, categoría                     |                                                                                          |
+| estado                                  | `PENDIENTE`, `APROBADO`, `RECHAZADO` o `ANULADO`                                         |
+| con_soporte                             | Si hay factura o recibo que lo respalde. Por defecto `false`                             |
+| nota_rechazo                            | Obligatoria al rechazar                                                                  |
+| nota_anulacion, anulado_por, anulado_en | Obligatorios al anular                                                                   |
+| creado_por                              | `CLIENT` o `ACCOUNTANT`                                                                  |
+| revisado_por, revisado_en               |                                                                                          |
+| referencia_archivo                      | Compatibilidad con referencias antiguas; los soportes actuales viven en `gasto_soportes` |
 
-**Reglas de estado:**
+**Soporte de gastos:**
+
+- El original se guarda en la base SQLite del tenant junto con metadatos, hash y auditoría.
+- La extracción genera un borrador tipado y puede quedar no disponible si TypeSafe/Jev no responde.
+- El usuario revisa y confirma los campos antes de continuar.
+- Confirmar campos no equivale a aprobar el gasto. El gasto sigue `PENDIENTE` hasta la decisión del contador.
 
 - `PENDIENTE` → `APROBADO` o `RECHAZADO`. El rechazo exige nota de al menos 3 caracteres. Una decisión es final.
 - `APROBADO` → `ANULADO`. Solo el contador, con nota. Un gasto anulado no suma en el estado de cuenta, pero sigue visible con su motivo. Si hace falta, se registra un gasto nuevo con el dato corregido.
@@ -105,12 +110,12 @@ Base técnica: el motor de `bio-template`, que se copió a `bio-ledger`. **`bio-
 
 ## 7. Interfaz e idiomas
 
-- Librería: `react-i18next` sobre el dashboard de React + Vite. **Pendiente.** Hoy el producto funciona por API.
-- Catálogos de `ledger-ocr` (`messages/es.json`, `nl.json`, `en.json`), con las mismas claves.
-- Idioma por defecto: **nl**. El contador lo cambia por cliente, porque la mayoría de los clientes hablan español o son latinos. _Por validar con el contador._
-- Idioma guardado en el registro del cliente.
+- Librería: `react-i18next` sobre `packages/ledger-web`, la aplicación React + Vite del proyecto.
+- Catálogos actuales: `nl`, `es` y `en`, con `nl` como idioma inicial.
+- Las pantallas principales del cliente, del contador, de gastos, revisión, estado de cuenta y soportes usan el sistema de traducción. Las claves nuevas se completan junto con cada pantalla.
+- El idioma puede cambiarse desde la interfaz. La persistencia por cliente sigue siendo una decisión de producto pendiente.
 
-**Gap a resolver:** el dashboard de la plantilla solo conoce el perfil `domain`. Las pantallas del ledger necesitan un registro de secciones por perfil.
+La interfaz se organiza por páginas y componentes del ledger. No depende de un registro genérico de secciones de `bio-template`.
 
 ## 8. Reglas que no se negocian
 
@@ -123,14 +128,15 @@ Base técnica: el motor de `bio-template`, que se copió a `bio-ledger`. **`bio-
 
 ## 9. Lo que se toma de `ledger-ocr`
 
-| Qué                                            | Cómo                                       |
-| ---------------------------------------------- | ------------------------------------------ |
-| Textos en es, nl, en                           | Se copian los catálogos JSON. Pendiente    |
-| Flujos de pantalla                             | Se recrean en React, como guion. Pendiente |
-| Categorías por defecto                         | Se trasladan como datos de seed            |
-| Reglas de revisión (nota obligatoria, bloqueo) | Implementadas en la molécula de gastos     |
-| Prisma, Next.js, next-auth, Serwist            | No se toman                                |
-| Lectura con OpenAI, Cloudinary                 | Fuera del MVP                              |
+| Qué                                            | Cómo                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Textos en es, nl, en                           | Se usan como referencia; los catálogos actuales viven en `packages/ledger-web/src/i18n.ts` |
+| Flujos de pantalla                             | Se recrean en React y se mantienen en las páginas del ledger                               |
+| Categorías por defecto                         | Se trasladan como datos de seed                                                            |
+| Reglas de revisión (nota obligatoria, bloqueo) | Implementadas en la molécula de gastos                                                     |
+| Soportes y extracción                          | Implementados en `ExpenseMolecule`, `expenseSupport` y `expenseImageExtraction`            |
+| Prisma, Next.js, next-auth, Serwist            | No se toman                                                                                |
+| Lectura con OpenAI, Cloudinary                 | No se toma el proveedor; el flujo actual usa TypeSafe/Jev como propuesta                   |
 
 Antes de borrar `ledger-ocr` hay que confirmarlo explícitamente.
 
@@ -144,17 +150,20 @@ Por validar con el contador:
 
 ## 11. Estado de implementación
 
-| Tema                                           | Estado                                                  |
-| ---------------------------------------------- | ------------------------------------------------------- |
-| Cuenta de contador y login                     | Implementado                                            |
-| Alta de cliente con contraseña temporal        | Implementado                                            |
-| Login, cambio y restablecimiento de contraseña | Implementado                                            |
-| Gastos: alta, edición, decisión, anulación     | Implementado                                            |
-| Estado de cuenta                               | Implementado                                            |
-| Cierre de endpoints y arranque seguro          | Implementado                                            |
-| Colección de Postman                           | Implementado                                            |
-| Chat del producto                              | Implementado. Requiere clave válida del proveedor de IA |
-| Interfaz (react-i18next y pantallas)           | Pendiente                                               |
-| Invitación por enlace y correo                 | Fuera del MVP                                           |
-| Cierre ordenado de bases al apagar             | Pendiente                                               |
-| Corrección de la clave del proveedor de IA     | Pendiente                                               |
+| Tema                                           | Estado                                                            |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| Cuenta de contador y login                     | Implementado                                                      |
+| Alta de cliente con contraseña temporal        | Implementado                                                      |
+| Login, cambio y restablecimiento de contraseña | Implementado                                                      |
+| Gastos: alta, edición, decisión, anulación     | Implementado                                                      |
+| Estado de cuenta                               | Implementado                                                      |
+| Cierre de endpoints y arranque seguro          | Implementado                                                      |
+| Colección de Postman                           | Implementado                                                      |
+| Chat del producto                              | Implementado. Requiere clave válida del proveedor de IA           |
+| Interfaz (`react-i18next` y pantallas)         | Implementada; se completa la cobertura de claves de traducción    |
+| Soportes y extracción asistida                 | Implementados; extracción como propuesta y confirmación manual    |
+| Workspace del contador                         | Implementado: overview, pendientes, aprobados y estado contextual |
+| Tablas y gráficos de respuestas                | Implementados en el frontend                                      |
+| Invitación por enlace y correo                 | Fuera del MVP                                                     |
+| Cierre ordenado de bases al apagar             | Pendiente                                                         |
+| Corrección de la clave del proveedor de IA     | Pendiente                                                         |
