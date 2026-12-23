@@ -13,6 +13,12 @@ export type LedgerJevExpectation =
   | { readonly kind: "clarify" }
   | { readonly kind: "none" };
 
+export interface LedgerJevCaseInput {
+  readonly name: string;
+  readonly message: string;
+  readonly expected: string;
+}
+
 export interface LedgerJevCaseResult {
   readonly name: string;
   readonly message: string;
@@ -116,6 +122,21 @@ const CLIENT_JEV_CASES: readonly LedgerJevCase[] = [
   },
 ];
 
+function casesFromInput(
+  inputs: readonly LedgerJevCaseInput[],
+): LedgerJevCase[] {
+  return inputs.map((input) => ({
+    name: input.name,
+    message: input.message,
+    expected:
+      input.expected === "clarify"
+        ? { kind: "clarify" }
+        : input.expected === "none"
+          ? { kind: "none" }
+          : { kind: "tool", tool: input.expected },
+  }));
+}
+
 const PROFILE_CELLS: Record<LedgerJevProfile, readonly string[]> = {
   "ledger-contador": [LEDGER_ACCOUNTANT_CELL],
   "ledger-cliente": [LEDGER_CLIENT_CELL],
@@ -179,6 +200,7 @@ export async function runLedgerJevEvaluation(
   catalogOverrides: Readonly<Record<string, string>> = {},
   profile: LedgerJevProfile = "ledger-contador",
   catalogAdditions: readonly LedgerJevCatalogAddition[] = [],
+  customCases?: readonly LedgerJevCaseInput[],
 ): Promise<LedgerJevEvaluation> {
   if (!process.env.TYPESAFE_API_KEY) {
     throw new BioCoreError(
@@ -192,8 +214,11 @@ export async function runLedgerJevEvaluation(
     catalogOverrides,
     catalogAdditions,
   );
-  const testCases =
-    profile === "ledger-cliente" ? CLIENT_JEV_CASES : ACCOUNTANT_JEV_CASES;
+  const testCases = customCases
+    ? casesFromInput(customCases)
+    : profile === "ledger-cliente"
+      ? CLIENT_JEV_CASES
+      : ACCOUNTANT_JEV_CASES;
   const client = new TypeSafeClient({
     apiKey: process.env.TYPESAFE_API_KEY,
     defaultModel: MODEL,

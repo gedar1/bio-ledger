@@ -88,6 +88,7 @@ export interface ChatMessage {
   id: string;
   role: ChatRole;
   text: string;
+  view?: ChatView;
   /** Mensaje del usuario que falló; permite reintentarlo. */
   failed?: boolean;
 }

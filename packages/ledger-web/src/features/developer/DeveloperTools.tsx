@@ -145,8 +145,10 @@ export const DeveloperTools: FC<{
           </header>
 
           <div className="flex min-h-0 flex-1 p-4">
-            {tab === "logs" ? <LogsPanel /> : null}
-            {tab === "jev" ? (
+            <div className={tab === "logs" ? "flex min-h-0 flex-1" : "hidden"}>
+              <LogsPanel />
+            </div>
+            <div className={tab === "jev" ? "flex min-h-0 flex-1" : "hidden"}>
               <JevEvaluationPanel
                 profile={profile}
                 catalogOverrides={catalogOverrides}
@@ -155,15 +157,15 @@ export const DeveloperTools: FC<{
                 onCandidateNameChange={setCandidateName}
                 onCandidateDescriptionChange={setCandidateDescription}
               />
-            ) : null}
-            {tab === "tools" ? (
+            </div>
+            <div className={tab === "tools" ? "flex min-h-0 flex-1" : "hidden"}>
               <BioCoreToolsPanel
                 profile={profile}
                 onProfileChange={changeProfile}
                 overrides={catalogOverrides}
                 onOverridesChange={setCatalogOverrides}
               />
-            ) : null}
+            </div>
           </div>
         </section>
       ) : null}

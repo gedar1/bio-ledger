@@ -5,7 +5,15 @@ import { ExpenseSupportReview } from "../../components/ExpenseSupportReview";
 import { parseEuroToCents, VAT_RATES } from "@/shared";
 import type { Category, Expense } from "@/types";
 
-export function ExpensesPage({ token }: Readonly<{ token: string }>) {
+export function ExpensesPage({
+  token,
+  showForm = true,
+  hideTitle = false,
+}: Readonly<{
+  token: string;
+  showForm?: boolean;
+  hideTitle?: boolean;
+}>) {
   const { t } = useTranslation();
   const [categories, setCategories] = useState<Category[]>([]);
   const [expenses, setExpenses] = useState<Expense[] | null>(null);
@@ -69,99 +77,109 @@ export function ExpensesPage({ token }: Readonly<{ token: string }>) {
   }
 
   return (
-    <section className="flex flex-col gap-8">
-      <h2 className="font-serif text-3xl">{t("expenses.title")}</h2>
+    <section id="expenses-page-component" className="flex flex-col gap-8">
+      {!hideTitle && (
+        <h2 className="font-serif text-3xl">{t("expenses.title")}</h2>
+      )}
 
-      <form
-        onSubmit={create}
-        className="grid gap-4 rounded-lg border border-hairline-soft p-6 md:grid-cols-2"
+      {showForm ? (
+        <form
+          id="form-save-expenses"
+          onSubmit={create}
+          className="grid gap-4 rounded-lg border border-hairline-soft p-6 md:grid-cols-2"
+        >
+          <label className="flex flex-col gap-1 text-sm text-slate">
+            {t("expenses.date")}
+            <input
+              type="date"
+              required
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="h-11 rounded-lg border border-hairline-strong px-3 text-ink focus:border-2 focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-slate">
+            {t("expenses.amount")}
+            <input
+              required
+              inputMode="decimal"
+              placeholder="0,00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="h-11 rounded-lg border border-hairline-strong px-3 text-ink focus:border-2 focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-slate">
+            {t("expenses.vat")}
+            <select
+              value={vat}
+              onChange={(e) =>
+                setVat(Number(e.target.value) as (typeof VAT_RATES)[number])
+              }
+              className="h-11 rounded-lg border border-hairline-strong bg-canvas px-3 text-ink"
+            >
+              {VAT_RATES.map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate}%
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-slate">
+            {t("expenses.category")}
+            <select
+              required
+              value={categoryId}
+              onChange={(e) =>
+                setCategoryId(
+                  e.target.value === "" ? "" : Number(e.target.value),
+                )
+              }
+              className="h-11 rounded-lg border border-hairline-strong bg-canvas px-3 text-ink"
+            >
+              <option value="" />
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-slate md:col-span-2">
+            {t("expenses.concept")}
+            <input
+              required
+              value={concept}
+              onChange={(e) => setConcept(e.target.value)}
+              className="h-11 rounded-lg border border-hairline-strong px-3 text-ink focus:border-2 focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-slate">
+            <input
+              type="checkbox"
+              checked={support}
+              onChange={(e) => setSupport(e.target.checked)}
+            />
+            {t("expenses.support")}
+          </label>
+          <div className="flex items-center justify-end">
+            <button
+              type="submit"
+              className="h-11 rounded-lg bg-primary px-5 text-sm font-medium text-on-primary"
+            >
+              {t("expenses.save")}
+            </button>
+          </div>
+          {error && (
+            <p className="text-sm text-primary-deep md:col-span-2">{error}</p>
+          )}
+        </form>
+      ) : null}
+
+      <div
+        id="table-expenses"
+        className="overflow-hidden rounded-lg border border-hairline-soft"
       >
-        <label className="flex flex-col gap-1 text-sm text-slate">
-          {t("expenses.date")}
-          <input
-            type="date"
-            required
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="h-11 rounded-lg border border-hairline-strong px-3 text-ink focus:border-2 focus:border-primary focus:outline-none"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-slate">
-          {t("expenses.amount")}
-          <input
-            required
-            inputMode="decimal"
-            placeholder="0,00"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="h-11 rounded-lg border border-hairline-strong px-3 text-ink focus:border-2 focus:border-primary focus:outline-none"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-slate">
-          {t("expenses.vat")}
-          <select
-            value={vat}
-            onChange={(e) =>
-              setVat(Number(e.target.value) as (typeof VAT_RATES)[number])
-            }
-            className="h-11 rounded-lg border border-hairline-strong bg-canvas px-3 text-ink"
-          >
-            {VAT_RATES.map((rate) => (
-              <option key={rate} value={rate}>
-                {rate}%
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-slate">
-          {t("expenses.category")}
-          <select
-            required
-            value={categoryId}
-            onChange={(e) =>
-              setCategoryId(e.target.value === "" ? "" : Number(e.target.value))
-            }
-            className="h-11 rounded-lg border border-hairline-strong bg-canvas px-3 text-ink"
-          >
-            <option value="" />
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-slate md:col-span-2">
-          {t("expenses.concept")}
-          <input
-            required
-            value={concept}
-            onChange={(e) => setConcept(e.target.value)}
-            className="h-11 rounded-lg border border-hairline-strong px-3 text-ink focus:border-2 focus:border-primary focus:outline-none"
-          />
-        </label>
-        <label className="flex items-center gap-2 text-sm text-slate">
-          <input
-            type="checkbox"
-            checked={support}
-            onChange={(e) => setSupport(e.target.checked)}
-          />
-          {t("expenses.support")}
-        </label>
-        <div className="flex items-center justify-end">
-          <button
-            type="submit"
-            className="h-11 rounded-lg bg-primary px-5 text-sm font-medium text-on-primary"
-          >
-            {t("expenses.save")}
-          </button>
-        </div>
-        {error && (
-          <p className="text-sm text-primary-deep md:col-span-2">{error}</p>
-        )}
-      </form>
-
-      <div className="overflow-hidden rounded-lg border border-hairline-soft">
         {expenses === null ? null : expenses.length === 0 ? (
           <p className="p-6 text-sm text-steel">{t("expenses.empty")}</p>
         ) : (

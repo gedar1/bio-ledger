@@ -266,11 +266,8 @@ export function ExpenseSupportReview({
     "h-9 rounded-lg border border-hairline-strong px-2 text-sm text-ink";
 
   return (
-    <div className="mt-3 rounded-lg border border-hairline-soft bg-canvas p-3">
+    <div id="expense-support-review" className="mt-3  bg-canvas p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-slate">
-          {t("expenseSupport.title")}
-        </p>
         {status && (
           <span className="text-xs text-steel">
             {t(`expenseSupport.status.${status}`)}
