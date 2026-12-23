@@ -298,7 +298,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       </div>
 
       {visualMessages.length > 0 ? (
-        <div className="pointer-events-none absolute bottom-16 left-[-8px] top-0 hidden w-5 sm:block">
+        <div className="pointer-events-none absolute bottom-16 -left-2 top-0 hidden w-5 sm:block">
           <span
             className="absolute left-1/2 w-1 -translate-x-1/2 bg-primary/40"
             style={{

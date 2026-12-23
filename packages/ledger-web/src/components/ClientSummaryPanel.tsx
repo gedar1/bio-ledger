@@ -107,14 +107,14 @@ export function ClientSummaryPanel({ token }: Readonly<{ token: string }>) {
           <button
             type="button"
             onClick={() => setMode("trend")}
-            className={`rounded px-2 py-1 ${mode === "trend" ? "bg-ink text-canvas" : "text-steel"}`}
+            className={`rounded px-2 py-1 ${mode === "trend" ? "bg-primary text-canvas" : "text-steel"}`}
           >
             6 meses
           </button>
           <button
             type="button"
             onClick={() => setMode("category")}
-            className={`rounded px-2 py-1 ${mode === "category" ? "bg-ink text-canvas" : "text-steel"}`}
+            className={`rounded px-2 py-1 ${mode === "category" ? "bg-primary text-canvas" : "text-steel"}`}
           >
             {t("expenses.category")}
           </button>

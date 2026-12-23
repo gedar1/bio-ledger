@@ -178,15 +178,15 @@ export function ExpensesPage({
 
       <div
         id="table-expenses"
-        className="overflow-hidden rounded-lg border border-hairline-soft"
+        className="overflow-x-auto rounded-lg border border-hairline-soft"
       >
         {expenses === null ? null : expenses.length === 0 ? (
           <p className="p-6 text-sm text-steel">{t("expenses.empty")}</p>
         ) : (
-          <table className="w-full text-left text-sm">
+          <table className="min-w-180 text-left text-sm">
             <thead className="bg-surface text-steel">
               <tr>
-                <th className="px-4 py-3 font-medium">{t("expenses.date")}</th>
+                <th className="px-4 py-3 font-medium ">{t("expenses.date")}</th>
                 <th className="px-4 py-3 font-medium">
                   {t("expenses.concept")}
                 </th>
@@ -202,8 +202,10 @@ export function ExpensesPage({
             <tbody>
               {expenses.map((e) => (
                 <tr key={e.id} className="border-t border-hairline-soft">
-                  <td className="px-4 py-3">{e.fecha}</td>
-                  <td className="px-4 py-3">{e.concepto}</td>
+                  <td className="px-4 py-3 text-nowrap">{e.fecha}</td>
+                  <td className="max-w-[16rem] px-4 py-3  truncate">
+                    {e.concepto}
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {(e.importe_cents / 100).toLocaleString("nl-NL", {
                       style: "currency",
