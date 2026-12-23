@@ -363,7 +363,11 @@ export class TenantAuthService {
     return temp;
   }
 
-  /** true si el tenant existe y su dueño (owner_id) es la cuenta indicada. */
+  getTenantDisplayName(tenantId: string): string | null {
+    return this.registry.getById(tenantId)?.display_name ?? null;
+  }
+
+  /** true si el tenant pertenece a la cuenta indicada. */
   accountOwnsTenant(accountId: number, tenantId: string): boolean {
     const tenant = this.registry.getById(tenantId);
     return tenant !== null && tenant.owner_id === String(accountId);

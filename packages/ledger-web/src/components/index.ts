@@ -1,5 +1,7 @@
 export * from "./ChatPanel";
 export * from "./ViewPanel";
+export * from "./ClientWorkspaceHeader";
+export * from "./ClientSummaryPanel";
 export * from "./AccountantExpenseCapture";
 export * from "./AccountantApprovedPanel";
 export * from "./AccountantClientPanel";

@@ -11,7 +11,6 @@ export const ChatPage = ({ token }: Readonly<{ token: string }>) => {
   const { t } = useTranslation();
   const [view, setView] = useState<ChatView | null>(null);
 
-  console.log(view);
   return (
     <div className="flex flex-col gap-6">
       <h2 className="font-serif text-3xl">{t("chat.title")}</h2>

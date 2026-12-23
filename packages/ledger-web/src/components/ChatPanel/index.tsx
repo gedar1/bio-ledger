@@ -10,6 +10,7 @@ import type {
 import { Alert } from "@/shared/components";
 
 import { BloubAttentif } from "./spinners";
+import pulseRing from "../../assets/svg_spiners/svg-spinners/svg-spinners-pulse-2.svg";
 
 /**
  * Chat del cliente con el asistente del producto. Adaptado de ExecutionChat del dashboard:
@@ -35,12 +36,18 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activeViewMessageId, setActiveViewMessageId] = useState<string | null>(
+    null,
+  );
   const cancelledRef = useRef(false);
   const draftRequestRef = useRef(0);
   const lastDraftKeyRef = useRef<string | null>(null);
   const emptyDraftNotifiedRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const messageRefs = useRef(new Map<string, HTMLDivElement>());
   const failedMessage = messages.find((m) => m.failed);
+  const visualMessages = messages.filter((message) => message.view);
 
   // Al salir de la pantalla no se aplican respuestas que lleguen después.
   useEffect(() => {
@@ -115,9 +122,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       if (cancelledRef.current) return;
       onView?.(data.view ?? null);
       onAction?.(data.action ?? null);
+      const assistantMessageId = crypto.randomUUID();
+      if (data.view) setActiveViewMessageId(assistantMessageId);
       setMessages((prev) => [
         ...prev,
-        { id: crypto.randomUUID(), role: "assistant", text: data.response },
+        {
+          id: assistantMessageId,
+          role: "assistant",
+          text: data.response,
+          ...(data.view ? { view: data.view } : {}),
+        },
       ]);
     } catch {
       if (cancelledRef.current) return;
@@ -147,6 +161,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     void send(message.text, message.id);
   }
 
+  function selectView(message: ChatMessage): void {
+    if (!message.view) return;
+    onView?.(message.view);
+    setActiveViewMessageId(message.id);
+    messageRefs.current.get(message.id)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }
+
   if (collapsed) {
     return (
       <button
@@ -167,7 +191,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   }
 
   return (
-    <section className="relative flex h-full flex-col gap-6">
+    <section className="relative flex h-[70dvh] min-h-[360px] flex-col gap-4 lg:h-full">
       <button
         type="button"
         onClick={onToggleCollapse}
@@ -182,7 +206,42 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           className="h-8 w-8"
         />
       </button>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-lg border border-hairline-soft p-6">
+      {visualMessages.length > 0 ? (
+        <div className="flex items-center gap-2 overflow-x-auto rounded-lg border border-hairline-soft px-3 py-2 sm:hidden">
+          <span className="shrink-0 text-[10px] text-steel">
+            Visualizaciones
+          </span>
+          {visualMessages.map((message) => {
+            const active = activeViewMessageId === message.id;
+            return (
+              <button
+                key={`mobile-marker-${message.id}`}
+                type="button"
+                onClick={() => selectView(message)}
+                aria-label="Volver a esta visualización"
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-canvas ${active ? "bg-canvas" : "bg-primary"}`}
+              >
+                {active ? (
+                  <img
+                    src={pulseRing}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    style={{
+                      filter:
+                        "brightness(0) saturate(100%) invert(36%) sepia(99%) saturate(3400%) hue-rotate(5deg) brightness(103%) contrast(103%)",
+                    }}
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <div
+        ref={chatScrollRef}
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-lg border border-hairline-soft p-6"
+      >
         {messages.length === 0 && (
           <p className="text-sm text-steel">{t("chat.empty")}</p>
         )}
@@ -190,16 +249,35 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         {messages.map((m) => (
           <div
             key={m.id}
+            ref={(node) => {
+              if (node) messageRefs.current.set(m.id, node);
+              else messageRefs.current.delete(m.id);
+            }}
             className={`max-w-[80%] rounded-lg px-4 py-2 text-sm ${
               m.role === "user"
                 ? "self-end bg-ink text-white"
-                : "self-start border border-beige-deep bg-cream"
+                : m.id === activeViewMessageId && m.view
+                  ? "self-start border-2 border-primary bg-cream"
+                  : "self-start border border-beige-deep bg-cream"
             }`}
           >
             <span className="mb-1 block text-xs opacity-70">
               {m.role === "user" ? t("chat.you") : t("chat.assistant")}
             </span>
             <span className="whitespace-pre-wrap">{m.text}</span>
+            {m.view ? (
+              <button
+                type="button"
+                onClick={() => selectView(m)}
+                className="mt-2 block text-xs font-medium text-primary-deep underline decoration-dotted underline-offset-2"
+              >
+                {m.view.type === "table"
+                  ? t("chat.viewAsTable")
+                  : m.view.type === "card"
+                    ? t("chat.viewTotal")
+                    : t("chat.viewAsLine")}
+              </button>
+            ) : null}
           </div>
         ))}
 
@@ -218,6 +296,53 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         {busy && <p className="text-xs text-steel">{t("chat.thinking")}</p>}
         <div ref={bottomRef} />
       </div>
+
+      {visualMessages.length > 0 ? (
+        <div className="pointer-events-none absolute bottom-16 -left-2 top-0 hidden w-5 sm:block">
+          <span
+            className="absolute left-1/2 w-1 -translate-x-1/2 bg-primary/40"
+            style={{
+              top: `${50 / visualMessages.length}%`,
+              bottom: `${50 / visualMessages.length}%`,
+            }}
+          />
+          {visualMessages.map((message, index) => {
+            const active = activeViewMessageId === message.id;
+            return (
+              <button
+                key={`marker-${message.id}`}
+                type="button"
+                title={
+                  message.view?.type === "table"
+                    ? t("chat.viewAsTable")
+                    : message.view?.type === "card"
+                      ? t("chat.viewTotal")
+                      : t("chat.viewAsLine")
+                }
+                aria-label="Volver a esta visualización"
+                onClick={() => selectView(message)}
+                className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 rounded-full border-2 border-canvas  transition-transform hover:scale-125 ${active ? "h-5 w-5 bg-canvas" : "h-3 w-3 bg-primary"}`}
+                style={{
+                  top: `${((index + 0.5) / visualMessages.length) * 100}%`,
+                }}
+              >
+                {active ? (
+                  <img
+                    src={pulseRing}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-5 w-5"
+                    style={{
+                      filter:
+                        "brightness(0) saturate(100%) invert(36%) sepia(99%) saturate(3400%) hue-rotate(5deg) brightness(103%) contrast(103%)",
+                    }}
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {draftControls?.(input, setInput)}
       <form onSubmit={handleSubmit} className="flex items-end gap-3">

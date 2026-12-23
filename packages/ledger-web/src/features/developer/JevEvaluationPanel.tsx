@@ -1,7 +1,7 @@
 import { useState, type FC } from "react";
 import { Play } from "lucide-react";
 import { apiPost } from "../../api";
-import type { LedgerJevProfile } from "./developerTypes";
+import type { LedgerJevCaseInput, LedgerJevProfile } from "./developerTypes";
 
 interface JevCaseResult {
   readonly name: string;
@@ -61,6 +61,7 @@ export const JevEvaluationPanel: FC<JevEvaluationPanelProps> = ({
   onCandidateDescriptionChange,
 }) => {
   const [result, setResult] = useState<JevEvaluation | null>(null);
+  const [draftCases, setDraftCases] = useState<LedgerJevCaseInput[]>([]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualMessage, setManualMessage] = useState("");
@@ -68,6 +69,7 @@ export const JevEvaluationPanel: FC<JevEvaluationPanelProps> = ({
     useState<JevQuestionResult | null>(null);
   const [questionRunning, setQuestionRunning] = useState(false);
   const [questionError, setQuestionError] = useState<string | null>(null);
+  const [editCases, setEditCases] = useState(false);
 
   async function runEvaluation(): Promise<void> {
     setRunning(true);
@@ -85,11 +87,19 @@ export const JevEvaluationPanel: FC<JevEvaluationPanelProps> = ({
                 },
               ]
             : [],
+        ...(draftCases.length > 0 ? { cases: draftCases } : {}),
       });
       if ("error" in evaluation && typeof evaluation.error === "string") {
         throw new Error(evaluation.error);
       }
       setResult(evaluation);
+      setDraftCases(
+        evaluation.cases.map(({ name, message, expected }) => ({
+          name,
+          message,
+          expected,
+        })),
+      );
     } catch (cause: unknown) {
       setError(
         cause instanceof Error
@@ -248,6 +258,76 @@ export const JevEvaluationPanel: FC<JevEvaluationPanelProps> = ({
             <span>Modelo: {result.model}</span>
             <span>Fallos: {result.failures}</span>
           </div>
+          <button
+            type="button"
+            onClick={() => setEditCases((value) => !value)}
+            className="mb-3 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-cyan-700 hover:text-white"
+            aria-expanded={editCases}
+          >
+            {editCases
+              ? "Ocultar edición de casos"
+              : "Editar preguntas del benchmark"}
+          </button>
+          {editCases ? (
+            <div className="mb-3 rounded-lg border border-amber-900 bg-slate-950 p-3">
+              <p className="mb-2 text-xs text-amber-300">
+                Edita los casos y vuelve a ejecutar. Los cambios solo afectan
+                esta evaluación.
+              </p>
+              <div className="flex flex-col gap-2">
+                {draftCases.map((testCase, index) => (
+                  <div
+                    key={`${testCase.name}-${index}`}
+                    className="grid gap-2 md:grid-cols-[1fr_2fr_10rem]"
+                  >
+                    <input
+                      value={testCase.name}
+                      onChange={(event) =>
+                        setDraftCases((previous) =>
+                          previous.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, name: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
+                      aria-label={`Nombre del caso ${index + 1}`}
+                    />
+                    <input
+                      value={testCase.message}
+                      onChange={(event) =>
+                        setDraftCases((previous) =>
+                          previous.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, message: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
+                      aria-label={`Pregunta del caso ${index + 1}`}
+                    />
+                    <input
+                      value={testCase.expected}
+                      onChange={(event) =>
+                        setDraftCases((previous) =>
+                          previous.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, expected: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                      placeholder="tool, clarify o none"
+                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
+                      aria-label={`Resultado esperado del caso ${index + 1}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="overflow-x-auto rounded-lg border border-slate-700">
             <table className="min-w-full text-left text-xs">
               <thead className="bg-slate-800 text-slate-400">

@@ -1,22 +1,26 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChatPanel, ViewPanel } from "@/components";
+import {
+  ChatPanel,
+  ClientSummaryPanel,
+  ClientWorkspaceHeader,
+  ViewPanel,
+} from "@/components";
 import { ExpensesPage } from "./ExpensesPage";
 import { StatementPage } from "../StatementPage";
 import type { ChatView } from "@/types";
 
 type ClientPanel = "chat" | "expenses" | "statement";
 
-export function ClientAssistantPage({
-  token,
-}: Readonly<{ token: string }>) {
+export function ClientAssistantPage({ token }: Readonly<{ token: string }>) {
   const { t } = useTranslation();
-  const [panel, setPanel] = useState<ClientPanel>("chat");
+  const [panel, setPanel] = useState<ClientPanel>("statement");
+  const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [view, setView] = useState<ChatView | null>(null);
 
   const panelContent =
     panel === "expenses" ? (
-      <ExpensesPage token={token} />
+      <ExpensesPage token={token} showForm={showExpenseForm} hideTitle />
     ) : panel === "statement" ? (
       <StatementPage role="client" token={token} />
     ) : view ? (
@@ -28,35 +32,32 @@ export function ClientAssistantPage({
     );
 
   return (
-    <section className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-serif text-3xl">{t("chat.title")}</h2>
-        <div className="flex gap-2 rounded-lg border border-hairline-soft p-1">
-          {([
-            ["chat", t("nav.chat")],
-            ["expenses", t("nav.expenses")],
-            ["statement", t("nav.statement")],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setPanel(value)}
-              className={`rounded-md px-3 py-2 text-sm ${
-                panel === value
-                  ? "bg-ink text-canvas"
-                  : "text-slate hover:text-ink"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+    <section className="flex w-full max-w-none flex-col gap-5">
+      <div className="grid min-h-0 gap-6 lg:h-[calc(100vh-14rem)] lg:grid-cols-[minmax(280px,1fr)_minmax(340px,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_380px]">
+        <div className="flex min-h-0 flex-col gap-4 xl:contents">
+          <ClientSummaryPanel token={token} />
+          <section
+            id={`client-assistant-page-${panel === "chat" ? view?.type : panel}`}
+            className="min-h-0 min-w-0 overflow-auto"
+          >
+            <div className="sticky top-0 z-20 bg-canvas pb-3">
+              <ClientWorkspaceHeader
+                token={token}
+                panel={panel}
+                showExpenseForm={showExpenseForm}
+                onPanelChange={(nextPanel) => {
+                  setView(null);
+                  if (nextPanel !== "expenses") setShowExpenseForm(false);
+                  setPanel(nextPanel);
+                }}
+                onToggleExpenseForm={() =>
+                  setShowExpenseForm((value) => !value)
+                }
+              />
+            </div>
+            {panelContent}
+          </section>
         </div>
-      </div>
-
-      <div className="grid min-h-0 gap-6 lg:h-[calc(100vh-14rem)] lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
-        <section className="min-h-0 min-w-0 overflow-auto">
-          {panelContent}
-        </section>
         <div className="h-full min-h-0 min-w-0">
           <ChatPanel
             token={token}

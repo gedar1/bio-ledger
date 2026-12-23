@@ -117,7 +117,7 @@ const Table = ({
       {active !== "table" && chartData ? (
         <Chart kind={active} data={chartData} title={title} />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto ">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-hairline-strong">
