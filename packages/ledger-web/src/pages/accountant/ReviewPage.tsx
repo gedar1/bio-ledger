@@ -5,7 +5,8 @@ import { ApiRequestError } from "../../api";
 import { ExpenseSupportReview } from "../../components/ExpenseSupportReview";
 import { useExpenseReviewData } from "../../hooks/useExpenseReviewData";
 import { emptyForm, parseEuroToCents, VAT_RATES } from "@/shared";
-import type { Category, Expense, ExpenseForm } from "@/types";
+import { useExpenseReviewForm } from "../../hooks/useExpenseReviewForm";
+import type { Category, ExpenseForm } from "@/types";
 
 function ExpenseFields({
   form,
@@ -122,15 +123,19 @@ export function ReviewPage({
     decideExpense,
     annulExpense,
   } = useExpenseReviewData({ token, tenantId });
-  const [createForm, setCreateForm] = useState<ExpenseForm>(emptyForm);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editForm, setEditForm] = useState<ExpenseForm>(emptyForm);
-  /** Acción que pide una nota: rechazar o anular, con el id del gasto. */
-  const [noteFor, setNoteFor] = useState<{
-    id: number;
-    action: "RECHAZADO" | "ANULADO";
-  } | null>(null);
-  const [note, setNote] = useState("");
+  const {
+    createForm,
+    setCreateForm,
+    editingId,
+    setEditingId,
+    editForm,
+    setEditForm,
+    noteFor,
+    setNoteFor,
+    note,
+    setNote,
+    startEdit,
+  } = useExpenseReviewForm();
   const [error, setError] = useState<string | null>(null);
 
   function messageFor(err: unknown): string {
@@ -171,18 +176,6 @@ export function ReviewPage({
     } catch (err) {
       setError(messageFor(err));
     }
-  }
-
-  function startEdit(expense: Expense) {
-    setEditingId(expense.id);
-    setEditForm({
-      fecha: expense.fecha,
-      amount: (expense.importe_cents / 100).toFixed(2).replace(".", ","),
-      tasa_btw: expense.tasa_btw,
-      concepto: expense.concepto,
-      categoria_id: expense.categoria_id ?? "",
-      con_soporte: expense.con_soporte ?? false,
-    });
   }
 
   async function saveEdit(event: FormEvent, id: number) {
