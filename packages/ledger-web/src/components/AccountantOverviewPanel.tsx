@@ -31,6 +31,8 @@ export function AccountantOverviewPanel({
 }>) {
   const { t } = useTranslation();
   const selected = clientOverview;
+  console.log(overview);
+  console.log(clientOverview);
 
   if (selected) {
     return (

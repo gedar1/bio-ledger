@@ -45,7 +45,10 @@ export function AccountantClientContext({
           </button>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-3 p-2.5">
+      <div
+        id="account-client-context-stats"
+        className="flex flex-wrap items-center gap-3 p-2.5"
+      >
         {onPendingClick ? (
           <button
             type="button"
