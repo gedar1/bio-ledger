@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { apiPost } from "../../api";
 import {
   AccountantApprovedPanel,
@@ -13,13 +13,12 @@ import {
   ViewPanel,
 } from "@/components";
 import type { AccountantDraftPatch } from "@/components";
+import { useAccountantWorkspace } from "../../hooks/useAccountantWorkspace";
 import type {
   AccountantClientOverview,
   AccountantExpenseAction,
   AccountantOverview,
   Category,
-  ChatView,
-  ClientRow,
   ClientsData,
 } from "@/types";
 
@@ -118,30 +117,41 @@ function applyDraftPatch(
 
 /** Workspace del contador: clientes, resumen, resultados estructurados y chat. */
 export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
-  const [view, setView] = useState<ChatView | null>(null);
-  const [showPendingExpenses, setShowPendingExpenses] = useState(false);
-  const [showStatement, setShowStatement] = useState(false);
-  const [showApprovedExpenses, setShowApprovedExpenses] = useState(false);
-  const [pendingWithoutSupport, setPendingWithoutSupport] = useState(false);
-  const [hasChatOutput, setHasChatOutput] = useState(false);
-  const [action, setAction] = useState<AccountantExpenseAction | null>(null);
-  const [assistantNotice, setAssistantNotice] = useState<string | null>(null);
-  const [clearInputSignal, setClearInputSignal] = useState(0);
-  const [clients, setClients] = useState<ClientRow[]>([]);
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [clientsPanelCollapsed, setClientsPanelCollapsed] = useState(false);
-  const [chatPanelCollapsed, setChatPanelCollapsed] = useState(false);
-  const [overview, setOverview] = useState<AccountantOverview | null>(null);
-  const [clientOverview, setClientOverview] =
-    useState<AccountantClientOverview | null>(null);
-  const [draftCategories, setDraftCategories] = useState<Category[]>([]);
-  const draftOverridesRef = useRef<AccountantDraftPatch | null>(null);
-  const draftBody = useMemo(
-    () => ({
-      categories: draftCategories.map(({ id, nombre }) => ({ id, nombre })),
-    }),
-    [draftCategories],
-  );
+  const {
+    view,
+    setView,
+    showPendingExpenses,
+    setShowPendingExpenses,
+    showStatement,
+    setShowStatement,
+    showApprovedExpenses,
+    setShowApprovedExpenses,
+    pendingWithoutSupport,
+    setPendingWithoutSupport,
+    hasChatOutput,
+    setHasChatOutput,
+    action,
+    setAction,
+    assistantNotice,
+    setAssistantNotice,
+    clearInputSignal,
+    setClearInputSignal,
+    clients,
+    setClients,
+    selectedClientId,
+    setSelectedClientId,
+    clientsPanelCollapsed,
+    setClientsPanelCollapsed,
+    chatPanelCollapsed,
+    setChatPanelCollapsed,
+    overview,
+    setOverview,
+    clientOverview,
+    setClientOverview,
+    setDraftCategories,
+    draftOverridesRef,
+    draftBody,
+  } = useAccountantWorkspace();
 
   const loadOverview = useCallback(async () => {
     try {
