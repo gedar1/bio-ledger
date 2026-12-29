@@ -14,13 +14,8 @@ import {
 } from "@/components";
 import type { AccountantDraftPatch } from "@/components";
 import { useAccountantWorkspace } from "../../hooks/useAccountantWorkspace";
-import type {
-  AccountantClientOverview,
-  AccountantExpenseAction,
-  AccountantOverview,
-  Category,
-  ClientsData,
-} from "@/types";
+import { useAccountantOverview } from "../../hooks/useAccountantOverview";
+import type { AccountantExpenseAction, Category, ClientsData } from "@/types";
 
 function sameExpenseAction(
   left: AccountantExpenseAction | null,
@@ -144,48 +139,17 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
     setClientsPanelCollapsed,
     chatPanelCollapsed,
     setChatPanelCollapsed,
-    overview,
-    setOverview,
-    clientOverview,
-    setClientOverview,
     setDraftCategories,
     draftOverridesRef,
     draftBody,
   } = useAccountantWorkspace();
-
-  const loadOverview = useCallback(async () => {
-    try {
-      const data = await apiPost<{ overview: AccountantOverview }>(
-        "accountant/overview",
-        {},
-        token,
-      );
-      setOverview(data.overview);
-    } catch {
-      setOverview(null);
-    }
-  }, [token]);
-
-  const loadClientOverview = useCallback(
-    async (tenantId: string | null) => {
-      if (!tenantId) {
-        setClientOverview(null);
-        return;
-      }
-      try {
-        const data = await apiPost<{ overview: AccountantClientOverview }>(
-          "accountant/client-overview",
-          { tenant_id: tenantId },
-          token,
-        );
-        setClientOverview(data.overview);
-      } catch {
-        setClientOverview(null);
-      }
-    },
-    [token],
-  );
-
+  const {
+    overview,
+    clientOverview,
+    setClientOverview,
+    loadOverview,
+    loadClientOverview,
+  } = useAccountantOverview(token);
   const handleSelectClient = useCallback((tenantId: string) => {
     setSelectedClientId(tenantId);
     setClientsPanelCollapsed(true);
