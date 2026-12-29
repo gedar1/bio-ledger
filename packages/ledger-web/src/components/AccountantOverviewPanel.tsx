@@ -5,6 +5,7 @@ import Stat from "@/shared/components/stat";
 import circle_check from "@/assets/icons/circle-check.svg";
 import circle_dashed_check from "@/assets/icons/circle-dashed-check.svg";
 import sticky_note_x from "@/assets/icons/sticky-note-x.svg";
+import user_round_group_white from "@/assets/icons/user-round-group_white.svg";
 
 // function Stat({ label, value }: Readonly<{ label: string; value: string }>) {
 //   return (
@@ -96,13 +97,14 @@ export function AccountantOverviewPanel({
         <h3 className="font-serif text-xl lg:text-lg">
           {t("statement.title")}
         </h3>
-      </div>
-      <div className="flex flex-row gap-4 flex-wrap">
         <Stat
           label={t("clients.title")}
           value={String(overview.clients_count)}
-          showLabel
+          tone="primary"
+          iconSrc={user_round_group_white}
         />
+      </div>
+      <div className="flex flex-row gap-4 flex-wrap">
         {onApprovedClick ? (
           <button
             type="button"

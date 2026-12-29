@@ -21,4 +21,5 @@ export const TONE_CLASSES: Record<NonNullable<ToneOption>, string> = {
   warning: "bg-yellow-100 text-yellow-800 border-yellow-200",
   danger: "bg-red-100 text-red-800 border-red-200",
   none: "rounded-lg border border-hairline-soft",
+  primary: "bg-primary text-white border-primary",
 };

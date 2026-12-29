@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => {
       port: 5174,
       proxy: {
         "/api": {
-          target: process.env.LEDGER_API_URL ?? "http://localhost:3000",
+          target: process.env.LEDGER_API_URL ?? "http://localhost:3002",
           changeOrigin: true,
           configure: (proxy) => {
             proxy.on("proxyReq", (proxyReq, req) => {

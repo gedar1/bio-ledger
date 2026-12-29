@@ -35,6 +35,7 @@ interface WorkspaceState {
 
 type WorkspaceAction =
   | { type: "panel"; panel: CenterPanel }
+  | { type: "hide-panel"; panel: CenterPanel }
   | { type: "pending-filter"; value: boolean }
   | { type: "view"; value: ChatView | null }
   | { type: "expense-action"; value: AccountantExpenseAction | null }
@@ -71,6 +72,10 @@ function reducer(
   switch (action.type) {
     case "panel":
       return { ...state, centerPanel: action.panel };
+    case "hide-panel":
+      return state.centerPanel === action.panel
+        ? { ...state, centerPanel: "overview" }
+        : state;
     case "pending-filter":
       return { ...state, pendingWithoutSupport: action.value };
     case "view":
@@ -119,15 +124,34 @@ export function useAccountantWorkspace() {
     [state.draftCategories],
   );
 
-  const setPanel = (panel: CenterPanel) => dispatch({ type: "panel", panel });
-  const setShowPendingExpenses = (value: boolean) =>
-    setPanel(value ? "pending" : "overview");
-  const setShowStatement = (value: boolean) =>
-    setPanel(value ? "statement" : "overview");
-  const setShowApprovedExpenses = (value: boolean) =>
-    setPanel(value ? "approved" : "overview");
-  const setHasChatOutput = (value: boolean) =>
-    setPanel(value ? "chat-result" : "overview");
+  const setShowPendingExpenses = (value: boolean) => {
+    dispatch(
+      value
+        ? { type: "panel", panel: "pending" }
+        : { type: "hide-panel", panel: "pending" },
+    );
+  };
+  const setShowStatement = (value: boolean) => {
+    dispatch(
+      value
+        ? { type: "panel", panel: "statement" }
+        : { type: "hide-panel", panel: "statement" },
+    );
+  };
+  const setShowApprovedExpenses = (value: boolean) => {
+    dispatch(
+      value
+        ? { type: "panel", panel: "approved" }
+        : { type: "hide-panel", panel: "approved" },
+    );
+  };
+  const setHasChatOutput = (value: boolean) => {
+    dispatch(
+      value
+        ? { type: "panel", panel: "chat-result" }
+        : { type: "hide-panel", panel: "chat-result" },
+    );
+  };
   const setAction = (
     value:
       | AccountantExpenseAction
@@ -164,6 +188,7 @@ export function useAccountantWorkspace() {
     });
 
   return {
+    centerPanel: state.centerPanel,
     view: state.view,
     setView: (value: ChatView | null) => dispatch({ type: "view", value }),
     showPendingExpenses: state.centerPanel === "pending",
