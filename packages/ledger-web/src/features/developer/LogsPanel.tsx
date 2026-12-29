@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type FC } from "react";
+import { useMemo, useState, type FC } from "react";
 import { ChevronDown, ChevronRight, Pause, Play, Trash2 } from "lucide-react";
 import type { LogsPanelProps, LogFilterState } from "./LogsPanel.types";
 import type { DevLogEntry } from "./logStream";
-import { subscribeDevLogStatus, subscribeDevLogStream } from "./logStream";
-
-const MAX_ENTRIES = 500;
+import { useLogStream } from "./useLogStream";
 const LEVELS: DevLogEntry["level"][] = ["debug", "info", "warn", "error"];
 
 function entryKey(entry: DevLogEntry): string {
@@ -23,69 +21,24 @@ function levelClass(level: DevLogEntry["level"]): string {
 }
 
 export const LogsPanel: FC<LogsPanelProps> = () => {
-  const [entries, setEntries] = useState<DevLogEntry[]>([]);
+  const {
+    entries,
+    setEntries,
+    connected,
+    paused,
+    setPaused,
+    error,
+    containerRef,
+    autoScrollRef,
+  } = useLogStream();
   const [filter, setFilter] = useState<LogFilterState>({
     level: "",
     component: "",
     search: "",
   });
-  const [connected, setConnected] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [expandedEntries, setExpandedEntries] = useState<Set<string>>(
     () => new Set(),
   );
-  const containerRef = useRef<HTMLDivElement>(null);
-  const autoScrollRef = useRef(true);
-
-  useEffect(
-    () =>
-      subscribeDevLogStatus((status) => {
-        setConnected(status.connected);
-        setError(status.error);
-      }),
-    [],
-  );
-
-  useEffect(() => {
-    if (paused) return undefined;
-    return subscribeDevLogStream((message) => {
-      if (message.type === "initial") {
-        setEntries((previous) => {
-          const known = new Set(previous.map(entryKey));
-          const fresh = message.entries.filter(
-            (entry) => !known.has(entryKey(entry)),
-          );
-          const next = [...previous, ...fresh];
-          return next.slice(-MAX_ENTRIES);
-        });
-      } else {
-        setEntries((previous) => {
-          if (
-            previous.some(
-              (entry) => entryKey(entry) === entryKey(message.entry),
-            )
-          ) {
-            return previous;
-          }
-          return [...previous, message.entry].slice(-MAX_ENTRIES);
-        });
-      }
-    }, true);
-  }, [paused]);
-
-  useEffect(() => {
-    const handleVisibility = () => setPaused(document.hidden);
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () =>
-      document.removeEventListener("visibilitychange", handleVisibility);
-  }, []);
-
-  useEffect(() => {
-    if (autoScrollRef.current && containerRef.current) {
-      containerRef.current.scrollTop = containerRef.current.scrollHeight;
-    }
-  }, [entries]);
 
   const components = useMemo(
     () =>
