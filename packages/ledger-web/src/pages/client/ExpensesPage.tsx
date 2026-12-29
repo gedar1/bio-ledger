@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState, type SubmitEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { apiPost } from "../../api";
 import { ExpenseSupportReview } from "../../components/ExpenseSupportReview";
 import { parseEuroToCents, VAT_RATES } from "@/shared";
-import type { Category, Expense } from "@/types";
+import { useClientExpenses } from "../../hooks/useClientExpenses";
 
 export function ExpensesPage({
   token,
@@ -15,8 +14,13 @@ export function ExpensesPage({
   hideTitle?: boolean;
 }>) {
   const { t } = useTranslation();
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [expenses, setExpenses] = useState<Expense[] | null>(null);
+  const {
+    categories,
+    expenses,
+    error: dataError,
+    reload,
+    createExpense,
+  } = useClientExpenses(token);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [amount, setAmount] = useState("");
   const [vat, setVat] = useState<(typeof VAT_RATES)[number]>(21);
@@ -24,27 +28,6 @@ export function ExpensesPage({
   const [categoryId, setCategoryId] = useState<number | "">("");
   const [support, setSupport] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const [cats, list] = await Promise.all([
-        apiPost<{ categories: Category[] }>(
-          "ledger/categories/list",
-          {},
-          token,
-        ),
-        apiPost<{ expenses: Expense[] }>("ledger/expenses/list", {}, token),
-      ]);
-      setCategories(cats.categories);
-      setExpenses(list.expenses);
-    } catch {
-      setError(t("errors.generic"));
-    }
-  }, [token, t]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
@@ -55,22 +38,17 @@ export function ExpensesPage({
       return;
     }
     try {
-      await apiPost(
-        "ledger/expenses/create",
-        {
-          fecha: date,
-          importe_cents: cents,
-          tasa_btw: vat,
-          concepto: concept.trim(),
-          categoria_id: categoryId,
-          con_soporte: support,
-        },
-        token,
-      );
+      await createExpense({
+        fecha: date,
+        importe_cents: cents,
+        tasa_btw: vat,
+        concepto: concept.trim(),
+        categoria_id: categoryId,
+        con_soporte: support,
+      });
       setAmount("");
       setConcept("");
       setSupport(false);
-      await load();
     } catch {
       setError(t("errors.generic"));
     }
@@ -170,8 +148,10 @@ export function ExpensesPage({
               {t("expenses.save")}
             </button>
           </div>
-          {error && (
-            <p className="text-sm text-primary-deep md:col-span-2">{error}</p>
+          {(error ?? dataError) && (
+            <p className="text-sm text-primary-deep md:col-span-2">
+              {error ?? dataError}
+            </p>
           )}
         </form>
       ) : null}
@@ -228,7 +208,7 @@ export function ExpensesPage({
                         expense={e}
                         role="client"
                         categories={categories}
-                        onChanged={() => void load()}
+                        onChanged={() => void reload()}
                       />
                     )}
                   </td>

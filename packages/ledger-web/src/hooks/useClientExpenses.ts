@@ -1,0 +1,59 @@
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { apiPost } from "../api";
+import type { Category, Expense } from "../types";
+
+export interface CreateExpenseInput {
+  fecha: string;
+  importe_cents: number;
+  tasa_btw: 0 | 9 | 21;
+  concepto: string;
+  categoria_id: number | "";
+  con_soporte: boolean;
+}
+
+export function useClientExpenses(token: string) {
+  const { t } = useTranslation();
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [expenses, setExpenses] = useState<Expense[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [categoryData, expenseData] = await Promise.all([
+        apiPost<{ categories: Category[] }>("ledger/categories/list", {}, token),
+        apiPost<{ expenses: Expense[] }>("ledger/expenses/list", {}, token),
+      ]);
+      setCategories(categoryData.categories);
+      setExpenses(expenseData.expenses);
+    } catch {
+      setError(t("errors.generic"));
+    } finally {
+      setLoading(false);
+    }
+  }, [token, t]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const createExpense = useCallback(
+    async (input: CreateExpenseInput) => {
+      await apiPost("ledger/expenses/create", input, token);
+      await reload();
+    },
+    [reload, token],
+  );
+
+  return {
+    categories,
+    expenses,
+    loading,
+    error,
+    reload,
+    createExpense,
+  };
+}
