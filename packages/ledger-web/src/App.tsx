@@ -26,6 +26,7 @@ import {
   ReviewPage,
   StatementPage,
 } from "./pages";
+import { SessionProvider, useSession } from "./context/SessionContext";
 import { DeveloperTools } from "./features/developer";
 import "./App.css";
 
@@ -174,9 +175,9 @@ function AccountantReviewRoute({
   );
 }
 
-export default function App() {
+function AppContent() {
   const location = useLocation();
-  const session = loadSession();
+  const { session } = useSession();
   return (
     <>
       <Routes location={location}>
@@ -237,5 +238,13 @@ export default function App() {
         />
       ) : null}
     </>
+  );
+}
+
+export default function App() {
+  return (
+    <SessionProvider initialSession={loadSession()}>
+      <AppContent />
+    </SessionProvider>
   );
 }
