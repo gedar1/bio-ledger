@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { apiPost, ApiRequestError } from "../../api";
+import { ApiRequestError } from "../../api";
 import { ExpenseSupportReview } from "../../components/ExpenseSupportReview";
+import { useExpenseReviewData } from "../../hooks/useExpenseReviewData";
 import { emptyForm, parseEuroToCents, VAT_RATES } from "@/shared";
 import type { Category, Expense, ExpenseForm } from "@/types";
 
@@ -110,8 +111,17 @@ export function ReviewPage({
   tenantId: string;
 }) {
   const { t } = useTranslation();
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [expenses, setExpenses] = useState<Expense[] | null>(null);
+  const {
+    categories,
+    expenses,
+    error: dataError,
+    reload,
+    setDeducible,
+    createExpense,
+    updateExpense,
+    decideExpense,
+    annulExpense,
+  } = useExpenseReviewData({ token, tenantId });
   const [createForm, setCreateForm] = useState<ExpenseForm>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<ExpenseForm>(emptyForm);
@@ -122,47 +132,6 @@ export function ReviewPage({
   } | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  /** El contador confirma o cambia la deducibilidad de una categoría. */
-  async function setDeducible(categoryId: number, deducible: boolean) {
-    setError(null);
-    try {
-      const data = await apiPost<{ categories: Category[] }>(
-        "ledger/accountant/categories/deducible",
-        { tenant_id: tenantId, categoria_id: categoryId, deducible },
-        token,
-      );
-      setCategories(data.categories);
-    } catch {
-      setError(t("errors.generic"));
-    }
-  }
-
-  const load = useCallback(async () => {
-    try {
-      const [cats, list] = await Promise.all([
-        apiPost<{ categories: Category[] }>(
-          "ledger/accountant/categories/list",
-          { tenant_id: tenantId },
-          token,
-        ),
-        apiPost<{ expenses: Expense[] }>(
-          "ledger/accountant/expenses/list",
-          { tenant_id: tenantId },
-          token,
-        ),
-      ]);
-      setCategories(cats.categories);
-      setExpenses(list.expenses);
-    } catch {
-      setError(t("errors.generic"));
-    }
-  }, [token, tenantId, t]);
-
-  // Se carga al entrar y después solo tras cada acción del contador.
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   function messageFor(err: unknown): string {
     if (err instanceof ApiRequestError) {
@@ -197,9 +166,8 @@ export function ReviewPage({
     const body = bodyFrom(createForm);
     if (!body) return;
     try {
-      await apiPost("ledger/accountant/expenses/create", body, token);
+      await createExpense(body);
       setCreateForm(emptyForm());
-      await load();
     } catch (err) {
       setError(messageFor(err));
     }
@@ -223,13 +191,8 @@ export function ReviewPage({
     const body = bodyFrom(editForm);
     if (!body) return;
     try {
-      await apiPost(
-        "ledger/accountant/expenses/update",
-        { ...body, id },
-        token,
-      );
+      await updateExpense(id, body);
       setEditingId(null);
-      await load();
     } catch (err) {
       setError(messageFor(err));
     }
@@ -242,14 +205,10 @@ export function ReviewPage({
   ) {
     setError(null);
     try {
-      await apiPost(
-        "ledger/accountant/expenses/decide",
-        { tenant_id: tenantId, id, decision, note: decisionNote },
-        token,
-      );
+      await decideExpense(id, decision, decisionNote);
       setNoteFor(null);
       setNote("");
-      await load();
+      await reload();
     } catch (err) {
       setError(messageFor(err));
     }
@@ -258,14 +217,10 @@ export function ReviewPage({
   async function annul(id: number, annulNote: string) {
     setError(null);
     try {
-      await apiPost(
-        "ledger/accountant/expenses/annul",
-        { tenant_id: tenantId, id, note: annulNote },
-        token,
-      );
+      await annulExpense(id, annulNote);
       setNoteFor(null);
       setNote("");
-      await load();
+      await reload();
     } catch (err) {
       setError(messageFor(err));
     }
@@ -366,7 +321,9 @@ export function ReviewPage({
         </ul>
       </section>
 
-      {error && <p className="text-sm text-primary-deep">{error}</p>}
+      {(error ?? dataError) ? (
+        <p className="text-sm text-primary-deep">{error ?? dataError}</p>
+      ) : null}
 
       <div className="overflow-hidden rounded-lg border border-hairline-soft">
         {expenses === null ? null : expenses.length === 0 ? (
@@ -512,7 +469,7 @@ export function ReviewPage({
                         expense={e}
                         role="accountant"
                         categories={categories}
-                        onChanged={() => void load()}
+                        onChanged={() => void reload()}
                       />
                     )}
                   </td>
