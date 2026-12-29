@@ -8,6 +8,7 @@ import type {
   ChatView,
 } from "@/types";
 import { Alert } from "@/shared/components";
+import { useChatDraft } from "../../hooks/useChatDraft";
 
 import { BloubAttentif } from "./spinners";
 import pulseRing from "../../assets/svg_spiners/svg-spinners/svg-spinners-pulse-2.svg";
@@ -40,9 +41,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     null,
   );
   const cancelledRef = useRef(false);
-  const draftRequestRef = useRef(0);
-  const lastDraftKeyRef = useRef<string | null>(null);
-  const emptyDraftNotifiedRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const messageRefs = useRef(new Map<string, HTMLDivElement>());
@@ -69,42 +67,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     ]);
   }, [assistantNotice]);
 
-  useEffect(() => {
-    const requestId = ++draftRequestRef.current;
-    const message = input.trim();
-    if (!draftEndpoint || message === "") {
-      lastDraftKeyRef.current = null;
-      if (!emptyDraftNotifiedRef.current) {
-        emptyDraftNotifiedRef.current = true;
-        onDraft?.(null);
-      }
-      return;
-    }
-    emptyDraftNotifiedRef.current = false;
-    const draftKey = `${message}:${JSON.stringify(draftBody ?? {})}`;
-    if (lastDraftKeyRef.current === draftKey) return;
-    lastDraftKeyRef.current = draftKey;
-
-    const timer = window.setTimeout(() => {
-      void apiPost<{ action?: AccountantExpenseAction }>(
-        draftEndpoint,
-        { ...draftBody, message },
-        token,
-      )
-        .then((data) => {
-          if (!cancelledRef.current && requestId === draftRequestRef.current) {
-            onDraft?.(data.action ?? null);
-          }
-        })
-        .catch(() => {
-          if (!cancelledRef.current && requestId === draftRequestRef.current) {
-            onDraft?.(null);
-          }
-        });
-    }, 450);
-
-    return () => window.clearTimeout(timer);
-  }, [draftBody, draftEndpoint, input, onDraft, token]);
+  useChatDraft({ input, draftEndpoint, draftBody, token, onDraft });
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
