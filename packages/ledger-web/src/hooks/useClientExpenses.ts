@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost } from "../api";
+import {
+  getOrLoad,
+  invalidateResource,
+  resourceKey,
+  sessionScope,
+} from "../cache/resourceCache";
 import type { Category, Expense } from "../types";
 
 export interface CreateExpenseInput {
@@ -14,6 +20,9 @@ export interface CreateExpenseInput {
 
 export function useClientExpenses(token: string) {
   const { t } = useTranslation();
+  const scope = sessionScope("client", token);
+  const categoriesKey = resourceKey(scope, "ledger/categories/list");
+  const expensesKey = resourceKey(scope, "ledger/expenses/list");
   const [categories, setCategories] = useState<Category[]>([]);
   const [expenses, setExpenses] = useState<Expense[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,8 +33,16 @@ export function useClientExpenses(token: string) {
     setError(null);
     try {
       const [categoryData, expenseData] = await Promise.all([
-        apiPost<{ categories: Category[] }>("ledger/categories/list", {}, token),
-        apiPost<{ expenses: Expense[] }>("ledger/expenses/list", {}, token),
+        getOrLoad(categoriesKey, () =>
+          apiPost<{ categories: Category[] }>(
+            "ledger/categories/list",
+            {},
+            token,
+          ),
+        ),
+        getOrLoad(expensesKey, () =>
+          apiPost<{ expenses: Expense[] }>("ledger/expenses/list", {}, token),
+        ),
       ]);
       setCategories(categoryData.categories);
       setExpenses(expenseData.expenses);
@@ -34,7 +51,7 @@ export function useClientExpenses(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token, t]);
+  }, [categoriesKey, expensesKey, t, token]);
 
   useEffect(() => {
     void reload();
@@ -43,17 +60,11 @@ export function useClientExpenses(token: string) {
   const createExpense = useCallback(
     async (input: CreateExpenseInput) => {
       await apiPost("ledger/expenses/create", input, token);
+      invalidateResource(expensesKey);
       await reload();
     },
-    [reload, token],
+    [expensesKey, reload, token],
   );
 
-  return {
-    categories,
-    expenses,
-    loading,
-    error,
-    reload,
-    createExpense,
-  };
+  return { categories, expenses, loading, error, reload, createExpense };
 }

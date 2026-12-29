@@ -1,5 +1,12 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { clearSession, type Session, saveSession } from "@/shared";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { clearSession, saveSession, type Session } from "@/shared";
+import { clearResourceCache } from "../cache/resourceCache";
 
 interface SessionContextValue {
   session: Session | null;
@@ -27,16 +34,20 @@ export function SessionProvider({
       },
       logout: () => {
         clearSession();
+        clearResourceCache();
         setCurrentSession(null);
       },
     }),
     [session],
   );
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+  );
 }
 
 export function useSession(): SessionContextValue {
   const value = useContext(SessionContext);
-  if (!value) throw new Error("useSession debe usarse dentro de SessionProvider");
+  if (!value)
+    throw new Error("useSession debe usarse dentro de SessionProvider");
   return value;
 }

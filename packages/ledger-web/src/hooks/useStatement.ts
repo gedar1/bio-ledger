@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { apiPost, ApiRequestError } from "../api";
 import type { PeriodKind } from "../types";
 import { periodFrom } from "../shared";
+import { getOrLoad, resourceKey, sessionScope } from "../cache/resourceCache";
 
 export interface StatementData {
   periodo: string;
@@ -12,8 +13,17 @@ export interface StatementData {
   aprobados: {
     cantidad: number;
     total_cents: number;
-    por_categoria: Array<{ categoria_id: number; nombre: string; total_cents: number }>;
-    por_tasa_btw: Array<{ tasa: number; base_cents: number; btw_cents: number; total_cents: number }>;
+    por_categoria: Array<{
+      categoria_id: number;
+      nombre: string;
+      total_cents: number;
+    }>;
+    por_tasa_btw: Array<{
+      tasa: number;
+      base_cents: number;
+      btw_cents: number;
+      total_cents: number;
+    }>;
     deducible_cents: number;
     sin_soporte_cents: number;
   };
@@ -39,16 +49,30 @@ export function useStatement({
   const [statement, setStatement] = useState<StatementData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const scope = sessionScope(role, token, tenantId);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     const periodo = periodFrom(kind, month, quarter, year);
+    const statementKey = resourceKey(
+      scope,
+      role === "accountant"
+        ? "ledger/accountant/statement"
+        : "ledger/statement",
+      role === "accountant" ? { tenantId, periodo } : { periodo },
+    );
     try {
-      const data = await apiPost<{ statement: StatementData }>(
-        role === "accountant" ? "ledger/accountant/statement" : "ledger/statement",
-        role === "accountant" ? { tenant_id: tenantId, periodo } : { periodo },
-        token,
+      const data = await getOrLoad(statementKey, () =>
+        apiPost<{ statement: StatementData }>(
+          role === "accountant"
+            ? "ledger/accountant/statement"
+            : "ledger/statement",
+          role === "accountant"
+            ? { tenant_id: tenantId, periodo }
+            : { periodo },
+          token,
+        ),
       );
       setStatement(data.statement);
     } catch (cause) {
@@ -61,7 +85,7 @@ export function useStatement({
     } finally {
       setLoading(false);
     }
-  }, [kind, month, quarter, year, role, tenantId, token, t]);
+  }, [kind, month, quarter, year, role, scope, tenantId, token, t]);
 
   useEffect(() => {
     void load();
