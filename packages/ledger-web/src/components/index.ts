@@ -6,6 +6,7 @@ export * from "./AccountantExpenseCapture";
 export * from "./AccountantApprovedPanel";
 export * from "./AccountantClientPanel";
 export * from "./AccountantClientContext";
+export * from "./AccountantOverviewHeader";
 export * from "./AccountantOverviewPanel";
 export * from "./AccountantPendingPanel";
 export * from "./AccountantStatementPanel";

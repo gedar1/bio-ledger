@@ -6,7 +6,7 @@ import {
   AccountantClientPanel,
   AccountantDraftControls,
   AccountantExpenseCapture,
-  AccountantOverviewPanel,
+  AccountantOverviewHeader,
   AccountantPendingPanel,
   AccountantStatementPanel,
   ChatPanel,
@@ -259,7 +259,6 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   useEffect(() => {
     void loadClientOverview(selectedClientId);
   }, [loadClientOverview, selectedClientId]);
-
   const centerContent =
     centerPanel === "approved" ? (
       <AccountantApprovedPanel
@@ -307,30 +306,7 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
         }}
       />
     ) : (
-      <AccountantOverviewPanel
-        overview={overview}
-        clientOverview={clientOverview}
-        onPendingClick={() => {
-          setPendingWithoutSupport(false);
-          setShowPendingExpenses(true);
-          setView(null);
-          setAction(null);
-          setClientOverview(null);
-        }}
-        onWithoutSupportClick={() => {
-          setPendingWithoutSupport(true);
-          setShowPendingExpenses(true);
-          setView(null);
-          setAction(null);
-          setClientOverview(null);
-        }}
-        onApprovedClick={() => {
-          setShowApprovedExpenses(true);
-          setView(null);
-          setAction(null);
-          setClientOverview(null);
-        }}
-      />
+      <div className="min-h-[12rem] rounded-lg border border-dashed border-hairline-strong" />
     );
 
   return (
@@ -367,43 +343,60 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
           id={`accountant-panel-info-${selectedClientId ?? "general"}`}
           className="min-h-0 min-w-0 overflow-auto flex flex-col  "
         >
-          {selectedClientId && clientOverview && (
-            <div className="sticky top-0 z-30 bg-canvas ">
+          {selectedClientId && clientOverview ? (
+            <div className="sticky top-0 z-30 bg-canvas">
               <AccountantClientContext
                 overview={clientOverview}
                 onPendingClick={() => {
-                  setPendingWithoutSupport(false);
                   setShowStatement(false);
                   setShowApprovedExpenses(false);
                   setShowPendingExpenses(true);
-                  setHasChatOutput(true);
+                  setView(null);
+                  setAction(null);
+                }}
+                onWithoutSupportClick={() => {
+                  setShowStatement(false);
+                  setShowApprovedExpenses(false);
+                  setShowPendingExpenses(true);
+                  setView(null);
+                  setAction(null);
+                }}
+                onApprovedClick={() => {
+                  setShowStatement(false);
+                  setShowPendingExpenses(false);
+                  setShowApprovedExpenses(true);
+                  setView(null);
+                  setAction(null);
+                }}
+                onStatementClick={() => {
+                  setShowApprovedExpenses(false);
+                  setShowPendingExpenses(false);
+                  setShowStatement(true);
+                  setView(null);
+                  setAction(null);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="sticky top-0 z-30 bg-canvas">
+              <AccountantOverviewHeader
+                overview={overview}
+                onPendingClick={() => {
+                  setPendingWithoutSupport(false);
+                  setShowPendingExpenses(true);
                   setView(null);
                   setAction(null);
                 }}
                 onWithoutSupportClick={() => {
                   setPendingWithoutSupport(true);
-                  setShowStatement(false);
-                  setShowApprovedExpenses(false);
                   setShowPendingExpenses(true);
-                  setHasChatOutput(true);
                   setView(null);
                   setAction(null);
                 }}
                 onApprovedClick={() => {
                   setShowApprovedExpenses(true);
-                  setShowStatement(false);
-                  setShowPendingExpenses(false);
-                  setHasChatOutput(true);
                   setView(null);
                   setAction(null);
-                }}
-                onStatementClick={() => {
-                  setShowStatement(true);
-                  setShowApprovedExpenses(false);
-                  setShowPendingExpenses(false);
-                  setView(null);
-                  setAction(null);
-                  setHasChatOutput(true);
                 }}
               />
             </div>

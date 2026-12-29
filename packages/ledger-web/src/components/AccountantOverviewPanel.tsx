@@ -7,15 +7,6 @@ import circle_dashed_check from "@/assets/icons/circle-dashed-check.svg";
 import sticky_note_x from "@/assets/icons/sticky-note-x.svg";
 import user_round_group_white from "@/assets/icons/user-round-group_white.svg";
 
-// function Stat({ label, value }: Readonly<{ label: string; value: string }>) {
-//   return (
-//     <div className="flex flex-row rounded-lg border border-hairline-soft p-4">
-//       <p className="text-xs text-steel">{label}</p>
-//       <p className="mt-2 text-xl font-medium tabular-nums">{value}</p>
-//     </div>
-//   );
-// }
-
 export function AccountantOverviewPanel({
   overview,
   clientOverview,
@@ -31,8 +22,6 @@ export function AccountantOverviewPanel({
 }>) {
   const { t } = useTranslation();
   const selected = clientOverview;
-  console.log(overview);
-  console.log(clientOverview);
 
   if (selected) {
     return (
