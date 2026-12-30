@@ -2,32 +2,80 @@ import { useTranslation } from "react-i18next";
 import type { ClientRow } from "../types";
 import eye_primary from "@/assets/icons/eye_primary.svg";
 import eye_off_primary from "@/assets/icons/eye_off_primary.svg";
+import circle_chevron_left from "@/assets/icons/circle_chevron_left.svg";
+import circle_chevron_right from "@/assets/icons/circle_chevron_right.svg";
 
 export function AccountantClientPanel({
   clients,
   selectedClientId,
   onSelect,
   onBack,
+  collapsed,
+  onToggleCollapse,
 }: Readonly<{
   clients: readonly ClientRow[];
   selectedClientId: string | null;
   onSelect: (tenantId: string) => void;
   onBack: () => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
 }>) {
   const { t } = useTranslation();
+
+  if (collapsed) {
+    return (
+      <aside
+        id="aside-clients-accountant"
+        className="flex h-full min-h-0 items-start justify-center rounded-lg border border-hairline-soft p-2"
+      >
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label="Mostrar clientes"
+          title="Mostrar clientes"
+          className=""
+        >
+          <img
+            alt="circle_chevron_right"
+            src={circle_chevron_right}
+            className="h-7 w-7"
+            aria-hidden="true"
+          />
+        </button>
+      </aside>
+    );
+  }
 
   return (
     <aside
       id="aside-clients-accountant"
-      className="max-width: 400px; flex h-full min-h-0 flex-col gap-4 overflow-y-auto rounded-lg border border-hairline-soft p-4"
+      className="max-width: 400px; relative flex h-full min-h-0 flex-col gap-4 overflow-y-auto rounded-lg border border-hairline-soft p-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-serif text-2xl lg:text-lg">{t("clients.title")}</h3>
+        <div className="flex items-center gap-2">
+          <h3 className="font-serif text-2xl lg:text-lg">
+            {t("clients.title")}
+          </h3>
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label="Ocultar clientes"
+            title="Ocultar clientes"
+            className="absolute top-4 right-2"
+          >
+            <img
+              alt="circle_chevron_left"
+              src={circle_chevron_left}
+              className="h-7 w-7"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
         {selectedClientId && (
           <button
             type="button"
             onClick={onBack}
-            className="text-xs text-steel hover:text-ink"
+            className="text-xs text-steel hover:text-ink pr-8"
           >
             {t("review.back")}
           </button>

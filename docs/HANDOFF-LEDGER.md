@@ -1,103 +1,82 @@
-# Traspaso: ledger para contadores
+# Traspaso: BioLedger
 
-Documento para retomar el trabajo en otra sesión o workspace. Resume lo decidido, el estado actual y lo que falta. Léelo antes de tocar código.
+Documento para retomar el trabajo en otra sesión. Describe el estado actual del proyecto y los pendientes que siguen abiertos. Las decisiones de implementación deben contrastarse con el código actual y con `docs/DISENO-LEDGER.md`.
 
-## Qué es el proyecto
+## Estado actual
 
-Aplicación para que un contador gestione a sus clientes, sus gastos y sus estados de cuenta. Cliente final en Países Bajos. MVP con interfaz en nl, es y en.
+`bio-ledger` es una aplicación multi-tenant para que un contador gestione clientes, gastos, soportes y estados de cuenta. La base técnica proviene de `bio-template`, pero este repositorio contiene una vertical contable propia.
 
-Base técnica: `bio-template` (motor de automatización multi-tenant). Es la **fuente de verdad** del motor: lo que venga de `ledger-ocr` o de otro proyecto entra aquí como código nuevo, con pruebas.
+La rama de desarrollo actual es `develop`. Las entregas se realizan en ramas `feature/*`, con PR hacia `develop`, y después se promocionan hacia `pre-prod` y `main`.
 
-## Repositorios y ramas
+## Capacidades implementadas
 
-| Repositorio       | Ruta local                                         | Estado                                                                                                                                           |
-| ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bio-template`    | `project-agent/bio-template`                       | `main` en `v1.0.0`. Motor base. Ramas `feature` → `develop` → `pre-prod` → `main`.                                                               |
-| `bio-ledger`      | `project-agent/bio-ledger`                         | Clon de `bio-template`. Rama `feature/ledger-diseno` con el documento de diseño. **Push bloqueado** hasta crear el repositorio propio en GitHub. |
-| `ledger-ocr`      | `project-agent/ledger-ocr`                         | Proyecto Next.js de referencia. 48 cambios sin commitear. **No se borra** hasta confirmar que lo útil está migrado.                              |
-| `bio-auto-ledger` | `project-agent/repo-auto-bio-core/bio-auto-ledger` | Fork antiguo de `bio-template` con dominio de ledger y dashboard sin commitear. Referencia de textos y de la capa de dominio.                    |
+- Autenticación de contador y cliente.
+- Cambio y restablecimiento de contraseña.
+- Un tenant SQLite por cliente.
+- Validación de pertenencia del cliente a la cuenta del contador.
+- Alta, edición, aprobación, rechazo y anulación de gastos.
+- Estado de cuenta mensual y trimestral.
+- Chat separado para `ledger-cliente` y `ledger-contador`.
+- Cadenas con cliente, periodo, estado y otros datos requeridos.
+- Workspace del contador con overview, pendientes, aprobados y estado de cuenta contextual.
+- Captura de gastos por el contador.
+- Soportes PNG/JPEG almacenados en la base del tenant.
+- Extracción asistida de campos del soporte y confirmación manual.
+- Tablas, tarjetas y gráficos para respuestas estructuradas.
+- Catálogos de interfaz en `nl`, `es` y `en`.
+- Paneles de logs, herramientas de BioCore y evaluación de Jev para desarrollo.
 
-Para subir `bio-ledger`: crear el repositorio en GitHub, luego `git remote set-url --push origin <url-nueva>` y `git push -u origin feature/ledger-diseno`. Los PR siguen el flujo `feature → develop → pre-prod → main`.
+## Reglas funcionales importantes
 
-## Decisiones tomadas (de `ledger-ocr` y de la sesión)
+- El contador solo puede acceder a clientes de su cuenta.
+- El cliente solo puede acceder a su propio tenant.
+- Ninguna extracción automática aprueba un gasto.
+- Un gasto con soporte extraído permanece pendiente hasta su confirmación y aprobación por el contador.
+- Las acciones de escritura iniciadas desde la interfaz deben usar rutas deterministas y validaciones de autorización.
+- Las respuestas del chat deben respetar el filtro de periodo, estado y cliente pedido por el usuario.
+- Las tablas son la fuente completa de los datos filtrados. Un gráfico es una vista adicional, no un sustituto de la tabla.
 
-- **Roles:** contador (ACCOUNTANT) y cliente (CLIENT).
-- **Cada cliente es un tenant** con su propia base SQLite. Modo `DEPLOYMENT_MODE=studio`.
-- **Invitación:** enlace de 48 horas, un solo uso, token guardado como SHA-256.
-- **Gastos:** EUR. Estados `PENDIENTE` → `APROBADO` | `RECHAZADO`. Rechazo exige nota. La decisión queda bloqueada.
-- **Tasas BTW:** 0%, 9% y 21%. Categorías por defecto: Material de oficina, Transporte, Representación, Seguros.
-- **Estado de cuenta:** solo gastos `APROBADO`. Definición exacta pendiente con el contador.
-- **i18n:** `react-i18next` sobre el dashboard React + Vite de `bio-template`. Catálogos `messages/{nl,es,en}.json` de `ledger-ocr`. Idioma por defecto propuesto: nl.
-- **Fuera del MVP:** OCR con visión, clasificación con Jev, exportación CSV, PWA, correo real.
-- **Revisión entra al MVP** porque el estado de cuenta depende de gastos aprobados.
-- **Persistencia:** moléculas SQLite por tenant. Prisma, Postgres, Next.js, next-auth y Serwist no se toman.
+## Archivos de referencia
 
-## Documento de dominio base
+- `packages/core/src/config/ledgerProfiles.ts`: cadenas y requisitos.
+- `packages/core/src/config/domain-tools.json`: descripciones de herramientas.
+- `packages/core/src/config/ledger-ontology.md`: vocabulario y orientación del dominio.
+- `packages/core/src/cells/ledgerCells.ts`: herramientas registradas.
+- `packages/core/src/server/routes/LedgerRoutes.ts`: gastos, soportes y estados de cuenta.
+- `packages/core/src/server/routes/DashboardRoutes.ts`: chat y datos del workspace del contador.
+- `packages/core/src/server/services/AccountantOverviewService.ts`: agregados del contador.
+- `packages/ledger-web/src/pages/accountant/ChatPage.tsx`: workspace del contador.
+- `packages/ledger-web/src/components/ExpenseSupportReview.tsx`: revisión de extracción.
 
-`docs/LEDGER_OCR_DOMAIN.md` (sin commitear en `bio-ledger`) es el punto de partida del dominio. Viene de `ledger-ocr` y describe la plataforma de gestión de comprobantes con OCR y revisión asistida. Antes de usarlo como base, hay que resolver estas diferencias con `DISENO-LEDGER.md` y este traspaso:
+## Pendientes actuales
 
-- **OCR y revisión asistida por IA.** El documento de dominio los incluye como parte del producto. Este traspaso los deja fuera del MVP.
-- **Actores.** El dominio define Cliente, Contador y Administrador. El traspaso define ACCOUNTANT y CLIENT. Falta decidir si el Administrador es un rol aparte o es el contador como dueño del estudio (pregunta 1 de abajo).
-- **Unidad de datos.** El dominio habla de comprobantes (`ReceiptMolecule`). El traspaso habla de gastos con estados `PENDIENTE`, `APROBADO` y `RECHAZADO`.
-- **Fecha de verificación.** El dominio indica "MVP Verificado, 2024-10-19", pero no lo confirmé. Tomarlo como referencia histórica.
+### Producto
 
-## Documento de diseño
+- Confirmar con el contador la deducibilidad por categoría.
+- Confirmar si existe saldo inicial distinto de cero.
+- Confirmar reglas definitivas para el idioma por cliente.
+- Decidir si se necesita invitación por correo.
+- Definir exportación y reportes fuera del MVP.
 
-`docs/DISENO-LEDGER.md` en `bio-ledger`, rama `feature/ledger-diseno`. Estado: **borrador para revisión**. No se implementa nada hasta aprobarlo.
+### Verificación
 
-## Bloqueos antes de implementar
+- Completar pruebas en vivo de todos los escenarios de `docs/ESCENARIOS-CHAT.md`.
+- Mantener separadas las pruebas del gate, del LLM y de las rutas deterministas.
+- Verificar en cada cambio de herramienta que la descripción, el esquema, la célula y el perfil coincidan.
 
-1. **`ownerId` en el motor (copia en `bio-ledger`).** El motor no sabe qué contador es dueño de qué cliente. Está pendiente en `DECISIONS-AND-CONFIG.md`, sección 3.4. Es requisito para que un contador vea solo sus clientes.
-2. **Registro de secciones del dashboard por perfil.** Hoy solo existe el perfil `domain`. Las pantallas del ledger necesitan registrarse por perfil.
-3. **Respuestas del contador** a las preguntas abiertas (ver abajo).
+### Documentación
 
-## Preguntas abiertas para el contador
+- Mantener actualizados los contratos de soportes y del workspace del contador.
+- Actualizar el steering de ejecución cuando cambie el comportamiento del gate.
+- Registrar en `docs/PENDIENTES-BIO-TEMPLATE.md` únicamente mejoras reutilizables del motor o del frontend base.
 
-1. ¿El contador entra como usuario de la plataforma o como dueño de un estudio dentro de ella?
-2. ¿El cliente entra con la clave de acceso o con contraseña?
-3. ¿Qué periodo usa el estado de cuenta, y qué incluye exactamente (saldo inicial, ingresos, totales por categoría y por tasa BTW)?
-4. ¿Las categorías y su deducibilidad las define el contador o vienen fijas?
-5. ¿Idioma por defecto: nl?
-6. ¿Hay más de un contador por estudio?
+## Validación mínima
 
-## Próximos pasos
+```bash
+pnpm run build
+pnpm test
+pnpm --dir packages/ledger-web typecheck
+pnpm --dir packages/ledger-web build
+```
 
-1. Revisión del documento de diseño con el contador, con las preguntas de arriba.
-2. Resolver `ownerId` en `bio-ledger` como primer cambio técnico, en su propio PR. `bio-template` no se modifica en este proyecto. Ver `DECISIONS-AND-CONFIG.md`, sección 3.4.
-3. Registro de secciones por perfil en el dashboard.
-4. Moléculas de clientes y gastos con pruebas de aislamiento entre tenants.
-5. Pantallas en este orden: clientes, revisión, estado de cuenta.
-
-## Reglas de trabajo acordadas
-
-- Explicar antes de editar. Diseño antes de código, sobre todo en cambios de varios archivos.
-- Paso a paso, sin reprocesos ni eliminar lo que sirve.
-- Las eliminaciones y los push a ramas compartidas se confirman antes.
-- `bio-template` manda: cualquier pieza tomada de otro proyecto se reescribe aquí y se prueba.
-- Antes de borrar `ledger-ocr` o `bio-auto-ledger`, copia de respaldo o rama en origen, y confirmación explícita.
-- Validaciones antes de cada entrega: `tsc` en core y dashboard, `validate-template`, tests de core, y prueba en vivo con base temporal.
-- Ramas: `feature/*` → PR a `develop` → PR a `pre-prod` → PR a `main`. Tag en `main` por cada despliegue (`vMAYOR.MENOR.PARCHE`).
-
-## Steering y guías relevantes en `bio-template`
-
-- `.kiro/steering/vertical-playbook.md`: proceso para construir una vertical. Úsalo como guía de este proyecto.
-- `biocore-create-cell.md`, `biocore-create-molecule.md`, `biocore-create-profile.md`, `biocore-create-atom.md`: cómo agregar piezas al motor.
-- `biocore-boundaries.md`: límites entre capas y estándares de código.
-- `biocore-jev-pre-routing.md` y `biocore-execution-flow.md`: cómo se ejecuta un mensaje.
-
-## Estado técnico del motor (`bio-template` v1.0.0)
-
-- Cadenas declaradas en `domain-profile.ts`, sin LLM para flujos fijos.
-- `db_query` solo lectura, validada con `atoms/sqlSafety.ts`.
-- Sesión del tenant por cookie `httpOnly`. Rol mínimo por endpoint en `requestAccess.ts`.
-- Respaldo entre proveedores LLM y circuit breakers visibles en el dashboard.
-- Tests de core: 45 de 45 pasan en `bio-ledger` (pnpm, `vitest --run --config packages/core/vitest.config.ts`). `DECISIONS-AND-CONFIG.md`, sección 7, dice 88. Ese número no coincide con esta copia, así que no usarlo como referencia.
-- Flake conocido: `ExampleMolecule.spec.ts` puede fallar con "Hook timed out in 10000ms" en `afterEach` y reportar 44 de 45. Ver la memoria `examplemolecule-spec-afterEach-timeout-flake`.
-- Pendientes conocidos del motor: `ownerId`, registro de secciones por perfil, y `ReflexMolecule.runMigration()`.
-  - `ReflexMolecule.runMigration()` (que hacía `DROP TABLE` de `reflex_dependencies` y `reflexes_atomic` en cada arranque) quedó retirado en `bio-ledger`. No había bases de datos locales que revisar. Las instalaciones que ya tengan esas tablas las conservan sin uso. Pendiente: `packages/core/scripts/validate-tools.ts` todavía consulta `reflexes_atomic` y `reflex_dependencies`, así que hay que revisarlo.
-  - Pendiente, fuera de este cambio: `platformSchema.ts` ejecuta `DROP TABLE platform_tenants` en algún caso. Revisar la condición antes de desplegar con datos reales.
-
-## Pendientes fuera de este proyecto
-
-- Sonar S9382 en `GmailMolecule.ts`: envío secuencial intencional, sin cambios por ahora.
-- `GmailMolecule` usa `console` y `new Error` genérico: pendiente alinearlo con los estándares.
+No se deben versionar secretos, bases SQLite, `data/`, `dist/` ni resultados temporales.

@@ -19,14 +19,14 @@ import {
   type Session,
 } from "./shared";
 import {
+  ClientAssistantPage,
   AccountantChatPage,
-  ChatPage,
   ClientsPage,
-  ExpensesPage,
   LoginPage,
   ReviewPage,
   StatementPage,
 } from "./pages";
+import { SessionProvider, useSession } from "./context/SessionContext";
 import { DeveloperTools } from "./features/developer";
 import "./App.css";
 
@@ -43,7 +43,7 @@ function Shell({
 
   function logout() {
     clearSession();
-    navigate("/login", { replace: true });
+    void navigate("/login", { replace: true });
   }
 
   function changeLanguage(lang: (typeof LANGUAGES)[number]) {
@@ -57,28 +57,18 @@ function Shell({
   return (
     <div className="min-h-screen bg-canvas">
       <header className="border-b border-hairline-soft">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <div className="mx-auto flex max-w-8xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-8">
             <img className="w-24" src={logo} alt="Bio Ledger" />
             <nav className="flex gap-6">
               {session.role === "accountant" ? (
-                <>
-                  <NavLink to="/contador/asistente" className={link}>
-                    {t("nav.clients")}
-                  </NavLink>
-                </>
+                <NavLink to="/contador/asistente" className={link}>
+                  {t("nav.clients")}
+                </NavLink>
               ) : (
-                <>
-                  <NavLink to="/cliente/gastos" className={link}>
-                    {t("nav.expenses")}
-                  </NavLink>
-                  <NavLink to="/cliente/estado" className={link}>
-                    {t("nav.statement")}
-                  </NavLink>
-                  <NavLink to="/cliente/chat" className={link}>
-                    {t("nav.chat")}
-                  </NavLink>
-                </>
+                <NavLink to="/cliente/asistente" className={link}>
+                  {t("nav.chat")}
+                </NavLink>
               )}
             </nav>
           </div>
@@ -116,7 +106,7 @@ function Shell({
 function AccountantRoute({ session }: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
-    return <Navigate to="/cliente/gastos" replace />;
+    return <Navigate to="/cliente/asistente" replace />;
   return (
     <Shell session={session}>
       <ClientsPage token={session.token} />
@@ -125,11 +115,13 @@ function AccountantRoute({ session }: Readonly<{ session: Session | null }>) {
 }
 
 /** Estado de cuenta de un cliente, visto por el contador. */
-function AccountantStatementRoute({ session }: { session: Session | null }) {
+function AccountantStatementRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   const { tenantId = "" } = useParams();
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
-    return <Navigate to="/cliente/gastos" replace />;
+    return <Navigate to="/cliente/asistente" replace />;
   return (
     <Shell session={session}>
       <StatementPage
@@ -141,23 +133,13 @@ function AccountantStatementRoute({ session }: { session: Session | null }) {
   );
 }
 
-/** Estado de cuenta del propio cliente. */
-function ClientStatementRoute({ session }: { session: Session | null }) {
-  if (!session) return <Navigate to="/login" replace />;
-  if (session.role !== "client")
-    return <Navigate to="/contador/clientes" replace />;
-  return (
-    <Shell session={session}>
-      <StatementPage role="client" token={session.token} />
-    </Shell>
-  );
-}
-
 /** Chat del cliente con el asistente. */
-function AccountantChatRoute({ session }: { session: Session | null }) {
+function AccountantChatRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
-    return <Navigate to="/cliente/gastos" replace />;
+    return <Navigate to="/cliente/asistente" replace />;
   return (
     <Shell session={session}>
       <AccountantChatPage token={session.token} />
@@ -165,23 +147,27 @@ function AccountantChatRoute({ session }: { session: Session | null }) {
   );
 }
 
-function ClientChatRoute({ session }: Readonly<{ session: Session | null }>) {
+function ClientAssistantRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "client")
-    return <Navigate to="/contador/clientes" replace />;
+    return <Navigate to="/contador/asistente" replace />;
   return (
     <Shell session={session}>
-      <ChatPage token={session.token} />
+      <ClientAssistantPage token={session.token} />
     </Shell>
   );
 }
 
 /** Revisión de un cliente de la cuenta del contador. */
-function AccountantReviewRoute({ session }: { session: Session | null }) {
+function AccountantReviewRoute({
+  session,
+}: Readonly<{ session: Session | null }>) {
   const { tenantId = "" } = useParams();
   if (!session) return <Navigate to="/login" replace />;
   if (session.role !== "accountant")
-    return <Navigate to="/cliente/gastos" replace />;
+    return <Navigate to="/cliente/asistente" replace />;
   return (
     <Shell session={session}>
       <ReviewPage token={session.token} tenantId={tenantId} />
@@ -189,21 +175,9 @@ function AccountantReviewRoute({ session }: { session: Session | null }) {
   );
 }
 
-/** Solo entra un token de cliente; sin cambio de contraseña pendiente. */
-function ClientRoute({ session }: Readonly<{ session: Session | null }>) {
-  if (!session) return <Navigate to="/login" replace />;
-  if (session.role !== "client")
-    return <Navigate to="/contador/clientes" replace />;
-  return (
-    <Shell session={session}>
-      <ExpensesPage token={session.token} />
-    </Shell>
-  );
-}
-
-export default function App() {
+function AppContent() {
   const location = useLocation();
-  const session = loadSession();
+  const { session } = useSession();
   return (
     <>
       <Routes location={location}>
@@ -217,16 +191,20 @@ export default function App() {
           element={<AccountantReviewRoute session={session} />}
         />
         <Route
+          path="/cliente/asistente"
+          element={<ClientAssistantRoute session={session} />}
+        />
+        <Route
           path="/cliente/gastos"
-          element={<ClientRoute session={session} />}
+          element={<Navigate to="/cliente/asistente" replace />}
         />
         <Route
           path="/cliente/estado"
-          element={<ClientStatementRoute session={session} />}
+          element={<Navigate to="/cliente/asistente" replace />}
         />
         <Route
           path="/cliente/chat"
-          element={<ClientChatRoute session={session} />}
+          element={<Navigate to="/cliente/asistente" replace />}
         />
         <Route
           path="/contador/clientes/:tenantId/estado"
@@ -244,7 +222,7 @@ export default function App() {
                 session
                   ? session.role === "accountant"
                     ? "/contador/clientes"
-                    : "/cliente/gastos"
+                    : "/cliente/asistente"
                   : "/login"
               }
               replace
@@ -260,5 +238,13 @@ export default function App() {
         />
       ) : null}
     </>
+  );
+}
+
+export default function App() {
+  return (
+    <SessionProvider initialSession={loadSession()}>
+      <AppContent />
+    </SessionProvider>
   );
 }

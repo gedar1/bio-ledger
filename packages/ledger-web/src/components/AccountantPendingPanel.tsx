@@ -1,32 +1,8 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { apiPost } from "../api";
-import { eur, parseEuroToCents, VAT_RATES } from "../shared";
-import type {
-  AccountantPendingExpense,
-  AccountantPendingExpenses,
-  Category,
-} from "../types";
-
-interface EditForm {
-  fecha: string;
-  amount: string;
-  tasa_btw: (typeof VAT_RATES)[number];
-  categoria_id: number;
-  concepto: string;
-  con_soporte: boolean;
-}
-
-function formFromExpense(expense: AccountantPendingExpense): EditForm {
-  return {
-    fecha: expense.fecha,
-    amount: (expense.importe_cents / 100).toFixed(2).replace(".", ","),
-    tasa_btw: expense.tasa_btw,
-    categoria_id: expense.categoria_id,
-    concepto: expense.concepto,
-    con_soporte: expense.con_soporte,
-  };
-}
+import { ExpenseSupportReview } from "./ExpenseSupportReview";
+import { eur, VAT_RATES } from "../shared";
+import { usePendingExpenses } from "../hooks/usePendingExpenses";
+import type { PendingEditForm } from "../hooks/usePendingExpenses";
 
 export function AccountantPendingPanel({
   token,
@@ -42,147 +18,26 @@ export function AccountantPendingPanel({
   onChanged?: () => void;
 }>) {
   const { t } = useTranslation();
-  const [data, setData] = useState<AccountantPendingExpenses | null>(null);
-  const [error, setError] = useState(false);
-  const [selected, setSelected] = useState<AccountantPendingExpense | null>(
-    null,
-  );
-  const [note, setNote] = useState("");
-  const [editing, setEditing] = useState(false);
-  const [editForm, setEditForm] = useState<EditForm | null>(null);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState(false);
-
-  async function load() {
-    setError(false);
-    try {
-      const next = await apiPost<AccountantPendingExpenses>(
-        "accountant/pending-expenses",
-        {
-          ...(tenantId ? { tenant_id: tenantId } : {}),
-          ...(withoutSupportOnly ? { without_support: true } : {}),
-        },
-        token,
-      );
-      setData(next);
-    } catch {
-      setError(true);
-    }
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-    void apiPost<AccountantPendingExpenses>(
-      "accountant/pending-expenses",
-      { ...(tenantId ? { tenant_id: tenantId } : {}) },
-      token,
-    )
-      .then((next) => {
-        if (!cancelled) setData(next);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tenantId, token, withoutSupportOnly]);
-
-  function selectExpense(expense: AccountantPendingExpense) {
-    setSelected(expense);
-    setNote("");
-    setEditing(false);
-    setEditForm(null);
-    setActionError(false);
-  }
-
-  async function decide(decision: "APROBADO" | "RECHAZADO") {
-    if (
-      !selected ||
-      busy ||
-      (decision === "RECHAZADO" && note.trim().length < 3)
-    )
-      return;
-    setBusy(true);
-    setActionError(false);
-    try {
-      await apiPost(
-        "ledger/accountant/expenses/decide",
-        {
-          tenant_id: selected.tenant_id,
-          id: selected.id,
-          decision,
-          ...(decision === "RECHAZADO" ? { note: note.trim() } : {}),
-        },
-        token,
-      );
-      setSelected(null);
-      setNote("");
-      await load();
-      onChanged?.();
-    } catch {
-      setActionError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function startEdit() {
-    if (!selected || busy) return;
-    setBusy(true);
-    setActionError(false);
-    try {
-      const result = await apiPost<{ categories: Category[] }>(
-        "ledger/accountant/categories/list",
-        { tenant_id: selected.tenant_id },
-        token,
-      );
-      setCategories(result.categories);
-      setEditForm(formFromExpense(selected));
-      setEditing(true);
-    } catch {
-      setActionError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function saveEdit() {
-    if (!selected || !editForm || busy) return;
-    const amount = parseEuroToCents(editForm.amount);
-    if (amount === null || editForm.concepto.trim() === "") {
-      setActionError(true);
-      return;
-    }
-    setBusy(true);
-    setActionError(false);
-    try {
-      await apiPost(
-        "ledger/accountant/expenses/update",
-        {
-          tenant_id: selected.tenant_id,
-          id: selected.id,
-          fecha: editForm.fecha,
-          importe_cents: amount,
-          tasa_btw: editForm.tasa_btw,
-          categoria_id: editForm.categoria_id,
-          concepto: editForm.concepto.trim(),
-          con_soporte: editForm.con_soporte,
-        },
-        token,
-      );
-      setSelected(null);
-      setEditing(false);
-      setEditForm(null);
-      await load();
-      onChanged?.();
-    } catch {
-      setActionError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const {
+    data,
+    error,
+    selected,
+    setSelected,
+    note,
+    setNote,
+    editing,
+    setEditing,
+    editForm,
+    setEditForm,
+    categories,
+    busy,
+    reload,
+    actionError,
+    selectExpense,
+    decide,
+    startEdit,
+    saveEdit,
+  } = usePendingExpenses({ token, tenantId, withoutSupportOnly, onChanged });
 
   if (error) {
     return (
@@ -360,7 +215,7 @@ export function AccountantPendingPanel({
                       ...editForm,
                       tasa_btw: Number(
                         event.target.value,
-                      ) as EditForm["tasa_btw"],
+                      ) as PendingEditForm["tasa_btw"],
                     })
                   }
                   className="h-10 rounded-lg border border-hairline-strong px-3"
@@ -445,14 +300,28 @@ export function AccountantPendingPanel({
                     : t("review.noSupport")}
                 </p>
               </div>
+              <ExpenseSupportReview
+                token={token}
+                tenantId={selected.tenant_id}
+                expense={selected}
+                role="accountant"
+                categories={categories}
+                onChanged={() => {
+                  setSelected(null);
+                  void reload();
+                  onChanged?.();
+                }}
+              />
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={busy || !selected.con_soporte}
+                  disabled={
+                    busy || selected.expense_support?.status !== "CONFIRMED"
+                  }
                   title={
-                    selected.con_soporte
+                    selected.expense_support?.status === "CONFIRMED"
                       ? undefined
-                      : t("statement.pendingNoSupport")
+                      : t("expenseSupport.pendingNotice")
                   }
                   onClick={() => void decide("APROBADO")}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary disabled:cursor-not-allowed disabled:opacity-50"

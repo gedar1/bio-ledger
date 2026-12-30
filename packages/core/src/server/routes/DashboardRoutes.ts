@@ -24,6 +24,7 @@ import {
   getLedgerJevCatalog,
   runLedgerJevEvaluation,
   runLedgerJevQuestion,
+  type LedgerJevCaseInput,
 } from "../../system/ledgerJevEvaluation.js";
 import {
   getDeploymentMode,
@@ -45,6 +46,16 @@ const DevJevEvaluationInputSchema = z.object({
     )
     .max(1)
     .default([]),
+  cases: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(160),
+        message: z.string().trim().min(1).max(2000),
+        expected: z.string().trim().min(1).max(120),
+      }),
+    )
+    .max(30)
+    .optional(),
 });
 const ExpenseDraftInputSchema = z.object({
   message: z.string().trim().min(1),
@@ -293,6 +304,7 @@ export function setupDashboardRoutes(
         input.catalogOverrides,
         input.profile,
         input.catalogAdditions,
+        input.cases as readonly LedgerJevCaseInput[] | undefined,
       );
     } catch (error: unknown) {
       return {

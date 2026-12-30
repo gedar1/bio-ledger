@@ -57,7 +57,8 @@ export interface AccountantPendingExpense {
   readonly tasa_btw: Expense["tasa_btw"];
   readonly categoria_id: number;
   readonly con_soporte: boolean;
-  readonly estado: Expense["estado"];
+  readonly estado: "PENDIENTE" | "APROBADO";
+  readonly expense_support?: Expense["expense_support"];
 }
 
 export interface AccountantPendingExpenses {
@@ -175,6 +176,7 @@ export class AccountantOverviewService {
             categoria_id: expense.categoria_id,
             con_soporte: expense.con_soporte,
             estado: "PENDIENTE",
+            expense_support: expense.expense_support,
           });
         }
       } finally {

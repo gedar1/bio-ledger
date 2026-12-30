@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { apiPost, ApiRequestError } from "../../api";
+import { ApiRequestError } from "../../api";
+import { ExpenseSupportReview } from "../../components/ExpenseSupportReview";
+import { useExpenseReviewData } from "../../hooks/useExpenseReviewData";
 import { emptyForm, parseEuroToCents, VAT_RATES } from "@/shared";
-import type { Category, Expense, ExpenseForm } from "@/types";
+import { useExpenseReviewForm } from "../../hooks/useExpenseReviewForm";
+import type { Category, ExpenseForm } from "@/types";
 
 function ExpenseFields({
   form,
@@ -109,59 +112,31 @@ export function ReviewPage({
   tenantId: string;
 }) {
   const { t } = useTranslation();
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [expenses, setExpenses] = useState<Expense[] | null>(null);
-  const [createForm, setCreateForm] = useState<ExpenseForm>(emptyForm);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editForm, setEditForm] = useState<ExpenseForm>(emptyForm);
-  /** Acción que pide una nota: rechazar o anular, con el id del gasto. */
-  const [noteFor, setNoteFor] = useState<{
-    id: number;
-    action: "RECHAZADO" | "ANULADO";
-  } | null>(null);
-  const [note, setNote] = useState("");
+  const {
+    categories,
+    expenses,
+    error: dataError,
+    reload,
+    setDeducible,
+    createExpense,
+    updateExpense,
+    decideExpense,
+    annulExpense,
+  } = useExpenseReviewData({ token, tenantId });
+  const {
+    createForm,
+    setCreateForm,
+    editingId,
+    setEditingId,
+    editForm,
+    setEditForm,
+    noteFor,
+    setNoteFor,
+    note,
+    setNote,
+    startEdit,
+  } = useExpenseReviewForm();
   const [error, setError] = useState<string | null>(null);
-
-  /** El contador confirma o cambia la deducibilidad de una categoría. */
-  async function setDeducible(categoryId: number, deducible: boolean) {
-    setError(null);
-    try {
-      const data = await apiPost<{ categories: Category[] }>(
-        "ledger/accountant/categories/deducible",
-        { tenant_id: tenantId, categoria_id: categoryId, deducible },
-        token,
-      );
-      setCategories(data.categories);
-    } catch {
-      setError(t("errors.generic"));
-    }
-  }
-
-  const load = useCallback(async () => {
-    try {
-      const [cats, list] = await Promise.all([
-        apiPost<{ categories: Category[] }>(
-          "ledger/accountant/categories/list",
-          { tenant_id: tenantId },
-          token,
-        ),
-        apiPost<{ expenses: Expense[] }>(
-          "ledger/accountant/expenses/list",
-          { tenant_id: tenantId },
-          token,
-        ),
-      ]);
-      setCategories(cats.categories);
-      setExpenses(list.expenses);
-    } catch {
-      setError(t("errors.generic"));
-    }
-  }, [token, tenantId, t]);
-
-  // Se carga al entrar y después solo tras cada acción del contador.
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   function messageFor(err: unknown): string {
     if (err instanceof ApiRequestError) {
@@ -196,24 +171,11 @@ export function ReviewPage({
     const body = bodyFrom(createForm);
     if (!body) return;
     try {
-      await apiPost("ledger/accountant/expenses/create", body, token);
+      await createExpense(body);
       setCreateForm(emptyForm());
-      await load();
     } catch (err) {
       setError(messageFor(err));
     }
-  }
-
-  function startEdit(expense: Expense) {
-    setEditingId(expense.id);
-    setEditForm({
-      fecha: expense.fecha,
-      amount: (expense.importe_cents / 100).toFixed(2).replace(".", ","),
-      tasa_btw: expense.tasa_btw,
-      concepto: expense.concepto,
-      categoria_id: expense.categoria_id ?? "",
-      con_soporte: expense.con_soporte ?? false,
-    });
   }
 
   async function saveEdit(event: FormEvent, id: number) {
@@ -222,13 +184,8 @@ export function ReviewPage({
     const body = bodyFrom(editForm);
     if (!body) return;
     try {
-      await apiPost(
-        "ledger/accountant/expenses/update",
-        { ...body, id },
-        token,
-      );
+      await updateExpense(id, body);
       setEditingId(null);
-      await load();
     } catch (err) {
       setError(messageFor(err));
     }
@@ -241,14 +198,10 @@ export function ReviewPage({
   ) {
     setError(null);
     try {
-      await apiPost(
-        "ledger/accountant/expenses/decide",
-        { tenant_id: tenantId, id, decision, note: decisionNote },
-        token,
-      );
+      await decideExpense(id, decision, decisionNote);
       setNoteFor(null);
       setNote("");
-      await load();
+      await reload();
     } catch (err) {
       setError(messageFor(err));
     }
@@ -257,14 +210,10 @@ export function ReviewPage({
   async function annul(id: number, annulNote: string) {
     setError(null);
     try {
-      await apiPost(
-        "ledger/accountant/expenses/annul",
-        { tenant_id: tenantId, id, note: annulNote },
-        token,
-      );
+      await annulExpense(id, annulNote);
       setNoteFor(null);
       setNote("");
-      await load();
+      await reload();
     } catch (err) {
       setError(messageFor(err));
     }
@@ -365,7 +314,9 @@ export function ReviewPage({
         </ul>
       </section>
 
-      {error && <p className="text-sm text-primary-deep">{error}</p>}
+      {(error ?? dataError) ? (
+        <p className="text-sm text-primary-deep">{error ?? dataError}</p>
+      ) : null}
 
       <div className="overflow-hidden rounded-lg border border-hairline-soft">
         {expenses === null ? null : expenses.length === 0 ? (
@@ -421,7 +372,13 @@ export function ReviewPage({
                     {e.estado === "PENDIENTE" && (
                       <div className="flex flex-wrap gap-2">
                         <button
-                          className={primary}
+                          className={`${primary} disabled:cursor-not-allowed disabled:opacity-50`}
+                          disabled={e.expense_support?.status !== "CONFIRMED"}
+                          title={
+                            e.expense_support?.status === "CONFIRMED"
+                              ? undefined
+                              : t("expenseSupport.pendingNotice")
+                          }
                           onClick={() => void decide(e.id, "APROBADO")}
                         >
                           {t("review.approve")}
@@ -497,6 +454,16 @@ export function ReviewPage({
                           </button>
                         </div>
                       </form>
+                    )}
+                    {e.estado === "PENDIENTE" && (
+                      <ExpenseSupportReview
+                        token={token}
+                        tenantId={tenantId}
+                        expense={e}
+                        role="accountant"
+                        categories={categories}
+                        onChanged={() => void reload()}
+                      />
                     )}
                   </td>
                 </tr>

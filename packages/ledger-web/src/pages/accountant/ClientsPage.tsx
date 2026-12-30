@@ -1,66 +1,37 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { apiPost, ApiRequestError } from "../../api";
-import type { ClientRow, ClientsData, CreatedClient } from "@/types";
+import { ApiRequestError } from "../../api";
+import { useAccountantClients } from "../../hooks/useAccountantClients";
 
 export function ClientsPage({ token }: Readonly<{ token: string }>) {
   const { t } = useTranslation();
-  const [clients, setClients] = useState<ClientRow[] | null>(null);
+  const {
+    clients,
+    created,
+    error,
+    resetPassword: resetClientPassword,
+    createClient,
+  } = useAccountantClients(token);
   const [tenantId, setTenantId] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [created, setCreated] = useState<CreatedClient | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await apiPost<ClientsData>("accountant/clients", {}, token);
-      setClients(data.clients);
-    } catch {
-      setError(t("errors.generic"));
-    }
-  }, [token, t]);
-
-  // Se carga al entrar. Después solo se actualiza con las acciones del usuario, sin sondeo.
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   /** Genera una contraseña temporal nueva para un cliente de la cuenta. */
   async function resetPassword(clientId: string) {
-    setError(null);
-    try {
-      const data = await apiPost<CreatedClient>(
-        "accountant/tenants/reset-password",
-        { tenant_id: clientId },
-        token,
-      );
-      setCreated(data);
-      await load();
-    } catch {
-      setError(t("errors.generic"));
-    }
+    await resetClientPassword(clientId);
   }
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    setError(null);
     try {
-      const data = await apiPost<CreatedClient>(
-        "accountant/tenants",
-        { tenant_id: tenantId.trim(), display_name: displayName.trim() },
-        token,
-      );
-      setCreated(data);
+      await createClient(tenantId, displayName);
       setTenantId("");
       setDisplayName("");
-      await load();
     } catch (err) {
-      setError(
-        err instanceof ApiRequestError && err.info.status === 409
-          ? t("clients.duplicate")
-          : t("errors.generic"),
-      );
+      if (err instanceof ApiRequestError && err.info.status === 409) {
+        throw new Error(t("clients.duplicate"));
+      }
+      throw err;
     }
   }
 

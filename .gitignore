@@ -34,6 +34,9 @@ Thumbs.db
 
 # Grafo de conocimiento generado por graphify
 graphify-out/
+# Archify local: CLI vendorizado solo para desarrollo
+.tools/archify/
+.archify/
 
 # Entorno de Postman con contraseñas y tokens reales
 docs/postman/*.local.json
