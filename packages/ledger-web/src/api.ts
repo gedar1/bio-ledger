@@ -1,7 +1,12 @@
-/**
- * Cliente de la API de bio-ledger. Todas las peticiones pasan por aquí, así que el token
- * y el manejo de errores viven en un solo lugar.
- */
+import type {
+  ExpenseSupportActionInput,
+  ExpenseSupportApiResult,
+  ExpenseSupportConfirmationResult,
+  ExpenseSupportDownloadResult,
+  ExpenseSupportExtractionResult,
+  ExpenseSupportMimeType,
+  ExpenseSupportUploadInput,
+} from "./types/expenseSupport";
 
 export interface ApiError {
   status: number;
@@ -47,7 +52,12 @@ export async function apiPost<T>(
   }
 
   // Algunas rutas (p. ej. chat) responden el cuerpo directo, sin sobre de éxito.
-  if (response.ok && payload && typeof payload === "object" && !("success" in payload)) {
+  if (
+    response.ok &&
+    payload &&
+    typeof payload === "object" &&
+    !("success" in payload)
+  ) {
     return payload as unknown as T;
   }
 
@@ -62,3 +72,75 @@ export async function apiPost<T>(
   }
   return payload.data;
 }
+
+type ExpenseSupportRole = "client" | "accountant";
+
+function supportRoute(role: ExpenseSupportRole, action: string): string {
+  return role === "accountant"
+    ? `ledger/accountant/expenses/support/${action}`
+    : `ledger/expenses/support/${action}`;
+}
+
+function withTenant(
+  role: ExpenseSupportRole,
+  tenantId: string | undefined,
+  body: object,
+): object {
+  return role === "accountant" && tenantId
+    ? { tenant_id: tenantId, ...body }
+    : body;
+}
+
+export function uploadExpenseSupport(
+  token: string,
+  role: ExpenseSupportRole,
+  input: ExpenseSupportUploadInput,
+  tenantId?: string,
+): Promise<ExpenseSupportApiResult> {
+  return apiPost<ExpenseSupportApiResult>(
+    supportRoute(role, "upload"),
+    withTenant(role, tenantId, input),
+    token,
+  );
+}
+
+export function extractExpenseSupport(
+  token: string,
+  role: ExpenseSupportRole,
+  supportId: number,
+  tenantId?: string,
+): Promise<ExpenseSupportExtractionResult> {
+  return apiPost<ExpenseSupportExtractionResult>(
+    supportRoute(role, "extract"),
+    withTenant(role, tenantId, { support_id: supportId }),
+    token,
+  );
+}
+
+export function confirmExpenseSupport(
+  token: string,
+  role: ExpenseSupportRole,
+  input: ExpenseSupportActionInput,
+  tenantId?: string,
+): Promise<ExpenseSupportConfirmationResult> {
+  return apiPost<ExpenseSupportConfirmationResult>(
+    supportRoute(role, "confirm"),
+    withTenant(role, tenantId, input),
+    token,
+  );
+}
+
+export function downloadExpenseSupport(
+  token: string,
+  role: ExpenseSupportRole,
+  supportId: number,
+  tenantId?: string,
+): Promise<ExpenseSupportDownloadResult> {
+  return apiPost<ExpenseSupportDownloadResult>(
+    supportRoute(role, "download"),
+    withTenant(role, tenantId, { support_id: supportId }),
+    token,
+  );
+}
+
+export type { ExpenseSupportMimeType };

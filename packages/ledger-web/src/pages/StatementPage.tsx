@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { apiPost, ApiRequestError } from "../api";
 import type { PeriodKind } from "@/types";
-import { eur, periodFrom } from "@/shared";
+import { useStatement } from "../hooks/useStatement";
+import { eur } from "../shared";
 
 export interface StatementData {
   periodo: string;
@@ -50,45 +49,18 @@ export function StatementPage({
   tenantId?: string;
 }>) {
   const { t } = useTranslation();
-  const now = new Date();
-  const [kind, setKind] = useState<PeriodKind>("month");
-  const [month, setMonth] = useState(now.toISOString().slice(0, 7));
-  const [quarter, setQuarter] = useState(Math.floor(now.getMonth() / 3) + 1);
-  const [year, setYear] = useState(now.getFullYear());
-  const [statement, setStatement] = useState<StatementData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setError(null);
-    const periodo = periodFrom(kind, month, quarter, year);
-    try {
-      const data =
-        role === "accountant"
-          ? await apiPost<{ statement: StatementData }>(
-              "ledger/accountant/statement",
-              { tenant_id: tenantId, periodo },
-              token,
-            )
-          : await apiPost<{ statement: StatementData }>(
-              "ledger/statement",
-              { periodo },
-              token,
-            );
-      setStatement(data.statement);
-    } catch (err) {
-      setStatement(null);
-      setError(
-        err instanceof ApiRequestError && err.info.status === 422
-          ? t("statement.invalidPeriod")
-          : t("errors.generic"),
-      );
-    }
-  }, [kind, month, quarter, year, role, tenantId, token, t]);
-
-  // Se carga al entrar y al cambiar el periodo. No hay sondeo: los datos cambian solo por acciones.
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    kind,
+    setKind,
+    month,
+    setMonth,
+    quarter,
+    setQuarter,
+    year,
+    setYear,
+    statement,
+    error,
+  } = useStatement({ role, token, tenantId });
 
   const field =
     "h-10 rounded-lg border border-hairline-strong bg-canvas px-3 text-sm text-ink";

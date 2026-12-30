@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import logo from "../assets/images/logo_ledger_2.png";
 import { apiPost, ApiRequestError } from "../api";
-import { saveSession, type Session, type Tab } from "@/shared";
+import { type Session, type Tab } from "@/shared";
+import { useSession } from "../context/SessionContext";
 import type {
   AccountantLoginData,
   ChangePasswordData,
@@ -13,6 +14,7 @@ import type {
 export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { setSession } = useSession();
   const [tab, setTab] = useState<Tab>("accountant");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -42,7 +44,7 @@ export function LoginPage() {
           token: data.token,
           username: data.username,
         };
-        saveSession(session);
+        setSession(session);
         navigate("/contador/asistente", { replace: true });
         return;
       }
@@ -57,7 +59,7 @@ export function LoginPage() {
         setPendingClient(data);
         return;
       }
-      saveSession({
+      setSession({
         role: "client",
         token: data.token,
         tenantId: data.tenant_id,
@@ -86,7 +88,7 @@ export function LoginPage() {
         { new_password: newPassword },
         pendingClient.token,
       );
-      saveSession({
+      setSession({
         role: "client",
         token: data.token,
         tenantId: pendingClient.tenant_id,

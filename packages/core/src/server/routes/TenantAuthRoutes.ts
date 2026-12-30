@@ -193,6 +193,7 @@ export function setupTenantAuthRoutes(
       200,
       successEnvelope({
         tenant_id: result.tenant_id,
+        display_name: authService.getTenantDisplayName(result.tenant_id),
         role: result.role,
         profile: result.profile,
       }),

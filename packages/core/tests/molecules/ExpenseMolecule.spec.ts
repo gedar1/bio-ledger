@@ -63,7 +63,9 @@ describe("ExpenseMolecule", () => {
 
   it("siembra las categorías por defecto sin deducibilidad confirmada", () => {
     const categories = store.listCategories();
-    expect(categories.map((c) => c.nombre).sort()).toEqual([...DEFAULT_CATEGORY_NAMES].sort());
+    expect(categories.map((c) => c.nombre).sort()).toEqual(
+      [...DEFAULT_CATEGORY_NAMES].sort(),
+    );
     expect(categories.every((c) => c.deducible === null)).toBe(true);
   });
 
@@ -76,60 +78,86 @@ describe("ExpenseMolecule", () => {
   });
 
   it("rechaza importes con decimales o cero", () => {
-    expect(() => store.createExpense(input({ importe_cents: 12.5 }), "CLIENT")).toThrow();
-    expect(() => store.createExpense(input({ importe_cents: 0 }), "CLIENT")).toThrow();
+    expect(() =>
+      store.createExpense(input({ importe_cents: 12.5 }), "CLIENT"),
+    ).toThrow();
+    expect(() =>
+      store.createExpense(input({ importe_cents: 0 }), "CLIENT"),
+    ).toThrow();
   });
 
   it("rechaza una tasa de BTW fuera de 0, 9 y 21", () => {
-    expect(() => store.createExpense(input({ tasa_btw: 10 as 9 }), "CLIENT")).toThrow();
+    expect(() =>
+      store.createExpense(input({ tasa_btw: 10 as 9 }), "CLIENT"),
+    ).toThrow();
   });
 
   it("no aprueba un gasto pendiente sin soporte", () => {
     const expense = store.createExpense(input(), "CLIENT");
 
-    expect(() => store.decideExpense(expense.id, "APROBADO", "contador")).toThrow(
-      "No se puede aprobar un gasto sin soporte",
-    );
+    expect(() =>
+      store.decideExpense(expense.id, "APROBADO", "contador"),
+    ).toThrow("No se puede aprobar un gasto sin soporte");
     expect(store.getExpense(expense.id)?.estado).toBe("PENDIENTE");
   });
 
+  it("el cliente puede editar un gasto pendiente propio", () => {
     const expense = store.createExpense(input(), "CLIENT");
 
-    const edited = store.updateExpenseByClient(expense.id, input({ importe_cents: 1500 }));
+    const edited = store.updateExpenseByClient(
+      expense.id,
+      input({ importe_cents: 1500 }),
+    );
     expect(edited.importe_cents).toBe(1500);
   });
 
   it("el cliente no edita un gasto ya decidido", () => {
-    const expense = store.createExpense(input(), "CLIENT");
+    const expense = store.createExpense(input({ con_soporte: true }), "CLIENT");
     store.decideExpense(expense.id, "APROBADO", "contador");
 
-    expect(() => store.updateExpenseByClient(expense.id, input())).toThrow(ExpenseRuleError);
+    expect(() => store.updateExpenseByClient(expense.id, input())).toThrow(
+      ExpenseRuleError,
+    );
   });
 
   it("el cliente no edita un gasto que creó el contador", () => {
     const expense = store.createExpense(input(), "ACCOUNTANT");
 
-    expect(() => store.updateExpenseByClient(expense.id, input())).toThrow(ExpenseRuleError);
+    expect(() => store.updateExpenseByClient(expense.id, input())).toThrow(
+      ExpenseRuleError,
+    );
   });
 
   it("el rechazo exige nota y la guarda", () => {
     const expense = store.createExpense(input(), "CLIENT");
 
-    expect(() => store.decideExpense(expense.id, "RECHAZADO", "contador")).toThrow(ExpenseRuleError);
+    expect(() =>
+      store.decideExpense(expense.id, "RECHAZADO", "contador"),
+    ).toThrow(ExpenseRuleError);
 
-    const rejected = store.decideExpense(expense.id, "RECHAZADO", "contador", "Falta el recibo");
+    const rejected = store.decideExpense(
+      expense.id,
+      "RECHAZADO",
+      "contador",
+      "Falta el recibo",
+    );
     expect(rejected.estado).toBe("RECHAZADO");
     expect(rejected.nota_rechazo).toBe("Falta el recibo");
     expect(rejected.revisado_por).toBe("contador");
   });
 
   it("una decisión es final", () => {
-    const expense = store.createExpense(input(), "CLIENT");
+    const expense = store.createExpense(input({ con_soporte: true }), "CLIENT");
     store.decideExpense(expense.id, "APROBADO", "contador");
 
-    expect(() => store.decideExpense(expense.id, "RECHAZADO", "contador", "cambio de idea")).toThrow(
-      ExpenseRuleError,
-    );
+    expect(() =>
+      store.decideExpense(
+        expense.id,
+        "RECHAZADO",
+        "contador",
+        "cambio de idea",
+      ),
+    ).toThrow(ExpenseRuleError);
     expect(store.getExpense(expense.id)?.estado).toBe("APROBADO");
   });
 
@@ -165,7 +193,13 @@ describe("aislamiento entre clientes", () => {
   it("cada base solo ve sus propios gastos", () => {
     const catA = a.listCategories()[0].id;
     a.createExpense(
-      { fecha: "2025-01-05", importe_cents: 900, tasa_btw: 0, concepto: "Taxi", categoria_id: catA },
+      {
+        fecha: "2025-01-05",
+        importe_cents: 900,
+        tasa_btw: 0,
+        concepto: "Taxi",
+        categoria_id: catA,
+      },
       "CLIENT",
     );
 
@@ -176,11 +210,19 @@ describe("aislamiento entre clientes", () => {
   it("no se puede decidir un gasto de otro cliente por su id", () => {
     const catA = a.listCategories()[0].id;
     const expenseA = a.createExpense(
-      { fecha: "2025-01-05", importe_cents: 900, tasa_btw: 0, concepto: "Taxi", categoria_id: catA },
+      {
+        fecha: "2025-01-05",
+        importe_cents: 900,
+        tasa_btw: 0,
+        concepto: "Taxi",
+        categoria_id: catA,
+      },
       "CLIENT",
     );
 
-    expect(() => b.decideExpense(expenseA.id, "APROBADO", "contador")).toThrow(ExpenseRuleError);
+    expect(() => b.decideExpense(expenseA.id, "APROBADO", "contador")).toThrow(
+      ExpenseRuleError,
+    );
     expect(a.getExpense(expenseA.id)?.estado).toBe("PENDIENTE");
   });
 });

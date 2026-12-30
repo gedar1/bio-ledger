@@ -1,18 +1,14 @@
+import { TONE_CLASSES } from "@/shared/utils";
+import type { ToneOption } from "@/types";
+
 interface StatProps {
   label?: string;
   value?: string;
   iconSrc?: string;
   size?: string;
-  tone?: "neutral" | "success" | "warning" | "danger";
+  tone?: ToneOption;
   showLabel?: boolean;
 }
-
-const TONE_CLASSES: Record<NonNullable<StatProps["tone"]>, string> = {
-  neutral: "bg-surface text-ink",
-  success: "bg-green-100 text-green-800 border-green-200",
-  warning: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  danger: "bg-red-100 text-red-800 border-red-200",
-};
 
 const Stat = ({
   label,
