@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { apiPost } from "../api";
 import {
   getOrLoad,
-  invalidateResource,
+  invalidateScope,
   resourceKey,
   sessionScope,
 } from "../cache/resourceCache";
@@ -60,10 +60,10 @@ export function useClientExpenses(token: string) {
   const createExpense = useCallback(
     async (input: CreateExpenseInput) => {
       await apiPost("ledger/expenses/create", input, token);
-      invalidateResource(expensesKey);
+      invalidateScope(scope);
       await reload();
     },
-    [expensesKey, reload, token],
+    [reload, scope, token],
   );
 
   return { categories, expenses, loading, error, reload, createExpense };

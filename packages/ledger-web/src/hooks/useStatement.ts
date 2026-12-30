@@ -63,16 +63,19 @@ export function useStatement({
       role === "accountant" ? { tenantId, periodo } : { periodo },
     );
     try {
-      const data = await getOrLoad(statementKey, () =>
-        apiPost<{ statement: StatementData }>(
-          role === "accountant"
-            ? "ledger/accountant/statement"
-            : "ledger/statement",
-          role === "accountant"
-            ? { tenant_id: tenantId, periodo }
-            : { periodo },
-          token,
-        ),
+      const data = await getOrLoad(
+        statementKey,
+        () =>
+          apiPost<{ statement: StatementData }>(
+            role === "accountant"
+              ? "ledger/accountant/statement"
+              : "ledger/statement",
+            role === "accountant"
+              ? { tenant_id: tenantId, periodo }
+              : { periodo },
+            token,
+          ),
+        5 * 60 * 1000,
       );
       setStatement(data.statement);
     } catch (cause) {

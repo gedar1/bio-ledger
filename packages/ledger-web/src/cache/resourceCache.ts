@@ -9,13 +9,21 @@ const sessionScopes = new Map<string, string>();
 const DEFAULT_TTL_MS = 30_000;
 
 function stableParams(params: Record<string, unknown>): string {
-  return JSON.stringify(Object.keys(params).sort().reduce<Record<string, unknown>>((result, key) => {
-    result[key] = params[key];
-    return result;
-  }, {}));
+  return JSON.stringify(
+    Object.keys(params)
+      .sort()
+      .reduce<Record<string, unknown>>((result, key) => {
+        result[key] = params[key];
+        return result;
+      }, {}),
+  );
 }
 
-export function sessionScope(role: "client" | "accountant", token: string, tenantId?: string): string {
+export function sessionScope(
+  role: "client" | "accountant",
+  token: string,
+  tenantId?: string,
+): string {
   const raw = `${role}:${tenantId ?? "*"}:${token}`;
   let scope = sessionScopes.get(raw);
   if (!scope) {
@@ -25,7 +33,11 @@ export function sessionScope(role: "client" | "accountant", token: string, tenan
   return scope;
 }
 
-export function resourceKey(scope: string, route: string, params: Record<string, unknown> = {}): string {
+export function resourceKey(
+  scope: string,
+  route: string,
+  params: Record<string, unknown> = {},
+): string {
   return `${scope}:${route}:${stableParams(params)}`;
 }
 
@@ -40,20 +52,29 @@ export async function getOrLoad<T>(
   const existing = pending.get(key) as Promise<T> | undefined;
   if (existing) return existing;
 
-  const request = loader().then((data) => {
-    entries.set(key, { data, storedAt: Date.now() });
-    pending.delete(key);
-    return data;
-  }).catch((error) => {
-    pending.delete(key);
-    throw error;
-  });
+  const request = loader()
+    .then((data) => {
+      entries.set(key, { data, storedAt: Date.now() });
+      pending.delete(key);
+      return data;
+    })
+    .catch((error) => {
+      pending.delete(key);
+      throw error;
+    });
   pending.set(key, request);
   return request;
 }
 
 export function invalidateResource(key: string): void {
   entries.delete(key);
+}
+
+export function invalidateScope(scope: string): void {
+  const prefix = `${scope}:`;
+  for (const key of entries.keys()) {
+    if (key.startsWith(prefix)) entries.delete(key);
+  }
 }
 
 export function clearResourceCache(): void {
