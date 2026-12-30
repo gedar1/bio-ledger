@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiPost } from "../api";
+import { getOrLoad, resourceKey, sessionScope } from "../cache/resourceCache";
 import { eur } from "../shared";
 import type {
   AccountantPendingExpense,
@@ -18,13 +19,19 @@ export function AccountantApprovedPanel({
     null,
   );
   const [error, setError] = useState(false);
+  const scope = sessionScope("accountant", token, tenantId ?? undefined);
+  const approvedKey = resourceKey(scope, "accountant/approved-expenses", {
+    tenant_id: tenantId ?? null,
+  });
 
   useEffect(() => {
     let cancelled = false;
-    void apiPost<AccountantPendingExpenses>(
-      "accountant/approved-expenses",
-      tenantId ? { tenant_id: tenantId } : {},
-      token,
+    void getOrLoad(approvedKey, () =>
+      apiPost<AccountantPendingExpenses>(
+        "accountant/approved-expenses",
+        tenantId ? { tenant_id: tenantId } : {},
+        token,
+      ),
     )
       .then((next) => {
         if (!cancelled) setData(next);
@@ -35,7 +42,7 @@ export function AccountantApprovedPanel({
     return () => {
       cancelled = true;
     };
-  }, [tenantId, token]);
+  }, [approvedKey, tenantId, token]);
 
   if (error)
     return (
