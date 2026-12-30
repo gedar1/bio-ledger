@@ -1,33 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { apiPost, ApiRequestError } from "../api";
-import { CardInfo, eur, periodFrom } from "../shared";
+import { CardInfo, eur } from "../shared";
 import type { PeriodKind } from "../types";
-
-interface StatementData {
-  periodo: string;
-  desde: string;
-  hasta: string;
-  aprobados: {
-    cantidad: number;
-    total_cents: number;
-    por_categoria: Array<{
-      categoria_id: number;
-      nombre: string;
-      total_cents: number;
-    }>;
-    por_tasa_btw: Array<{
-      tasa: number;
-      base_cents: number;
-      btw_cents: number;
-      total_cents: number;
-    }>;
-    deducible_cents: number;
-    sin_soporte_cents: number;
-  };
-  anulados: { cantidad: number; total_cents: number };
-  pendientes: { cantidad: number; total_cents: number };
-}
+import { useStatement } from "../hooks/useStatement";
 
 export function AccountantStatementPanel({
   token,
@@ -39,37 +13,18 @@ export function AccountantStatementPanel({
   onBack: () => void;
 }>) {
   const { t } = useTranslation();
-  const now = new Date();
-  const [kind, setKind] = useState<PeriodKind>("month");
-  const [month, setMonth] = useState(now.toISOString().slice(0, 7));
-  const [quarter, setQuarter] = useState(Math.floor(now.getMonth() / 3) + 1);
-  const [year, setYear] = useState(now.getFullYear());
-  const [statement, setStatement] = useState<StatementData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    const periodo = periodFrom(kind, month, quarter, year);
-    setError(null);
-    try {
-      const data = await apiPost<{ statement: StatementData }>(
-        "ledger/accountant/statement",
-        { tenant_id: tenantId, periodo },
-        token,
-      );
-      setStatement(data.statement);
-    } catch (cause) {
-      setStatement(null);
-      setError(
-        cause instanceof ApiRequestError && cause.info.status === 422
-          ? t("statement.invalidPeriod")
-          : t("errors.generic"),
-      );
-    }
-  }, [kind, month, quarter, year, tenantId, token, t]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    kind,
+    setKind,
+    month,
+    setMonth,
+    quarter,
+    setQuarter,
+    year,
+    setYear,
+    statement,
+    error,
+  } = useStatement({ role: "accountant", token, tenantId });
 
   const panel = "rounded-lg border border-hairline-soft p-4";
   const field =

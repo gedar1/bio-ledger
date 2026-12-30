@@ -1,48 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { apiPost } from "../api";
 import { eur } from "@/shared";
-import type { Category, Expense } from "@/types";
+import { useClientExpenses } from "../hooks/useClientExpenses";
 
 type InsightMode = "trend" | "category";
-
-type InsightExpense = Pick<
-  Expense,
-  "fecha" | "importe_cents" | "estado" | "categoria_id"
->;
 
 export function ClientSummaryPanel({ token }: Readonly<{ token: string }>) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<InsightMode>("trend");
-  const [expenses, setExpenses] = useState<InsightExpense[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [error, setError] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const [expenseData, categoryData] = await Promise.all([
-        apiPost<{ expenses: InsightExpense[] }>(
-          "ledger/expenses/list",
-          {},
-          token,
-        ),
-        apiPost<{ categories: Category[] }>(
-          "ledger/categories/list",
-          {},
-          token,
-        ),
-      ]);
-      setExpenses(expenseData.expenses);
-      setCategories(categoryData.categories);
-      setError(false);
-    } catch {
-      setError(true);
-    }
-  }, [token]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { expenses, categories, error: dataError } = useClientExpenses(token);
+  const expenseRows = expenses ?? [];
 
   const months = useMemo(() => {
     const current = new Date();
@@ -62,20 +29,20 @@ export function ClientSummaryPanel({ token }: Readonly<{ token: string }>) {
     () =>
       months.map((month) => ({
         month,
-        approved: expenses
+        approved: expenseRows
           .filter(
             (expense) =>
               expense.fecha.startsWith(month) && expense.estado === "APROBADO",
           )
           .reduce((total, expense) => total + expense.importe_cents, 0),
-        pending: expenses
+        pending: expenseRows
           .filter(
             (expense) =>
               expense.fecha.startsWith(month) && expense.estado === "PENDIENTE",
           )
           .reduce((total, expense) => total + expense.importe_cents, 0),
       })),
-    [expenses, months],
+    [expenseRows, months],
   );
 
   const categoryValues = useMemo(() => {
@@ -83,7 +50,7 @@ export function ClientSummaryPanel({ token }: Readonly<{ token: string }>) {
       categories.map((category) => [category.id, category.nombre]),
     );
     const totals = new Map<number, number>();
-    for (const expense of expenses) {
+    for (const expense of expenseRows) {
       if (expense.estado === "ANULADO" || expense.categoria_id == null)
         continue;
       totals.set(
@@ -120,7 +87,7 @@ export function ClientSummaryPanel({ token }: Readonly<{ token: string }>) {
           </button>
         </div>
       </div>
-      {error ? (
+      {dataError ? (
         <p className="text-sm text-steel">{t("errors.generic")}</p>
       ) : mode === "trend" ? (
         <MonthlyTrend values={monthlyValues} />

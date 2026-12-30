@@ -1,13 +1,9 @@
-import React, { useEffect, useRef, useState, type SubmitEvent } from "react";
+import React, { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { apiPost } from "../../api";
-import type {
-  AccountantExpenseAction,
-  ChatMessage,
-  ChatPanelProps,
-  ChatView,
-} from "@/types";
 import { Alert } from "@/shared/components";
+import type { ChatPanelProps } from "@/types";
+import { useChatDraft } from "../../hooks/useChatDraft";
+import { useChatConversation } from "../../hooks/useChatConversation";
 
 import { BloubAttentif } from "./spinners";
 import pulseRing from "../../assets/svg_spiners/svg-spinners/svg-spinners-pulse-2.svg";
@@ -33,143 +29,30 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onToggleCollapse,
 }) => {
   const { t } = useTranslation();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [activeViewMessageId, setActiveViewMessageId] = useState<string | null>(
-    null,
-  );
-  const cancelledRef = useRef(false);
-  const draftRequestRef = useRef(0);
-  const lastDraftKeyRef = useRef<string | null>(null);
-  const emptyDraftNotifiedRef = useRef(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
-  const messageRefs = useRef(new Map<string, HTMLDivElement>());
-  const failedMessage = messages.find((m) => m.failed);
+  const {
+    messages,
+    input,
+    setInput,
+    busy,
+    failedMessage,
+    bottomRef,
+    messageRefs,
+    activeViewMessageId,
+    handleSubmit,
+    retry,
+    selectView,
+  } = useChatConversation({
+    token,
+    endpoint,
+    extraBody,
+    onView,
+    onAction,
+    assistantNotice,
+    clearInputSignal,
+  });
+  useChatDraft({ input, draftEndpoint, draftBody, token, onDraft });
   const visualMessages = messages.filter((message) => message.view);
-
-  // Al salir de la pantalla no se aplican respuestas que lleguen después.
-  useEffect(() => {
-    cancelledRef.current = false;
-    return () => {
-      cancelledRef.current = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    setInput("");
-  }, [clearInputSignal]);
-
-  useEffect(() => {
-    if (!assistantNotice || cancelledRef.current) return;
-    setMessages((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), role: "assistant", text: assistantNotice },
-    ]);
-  }, [assistantNotice]);
-
-  useEffect(() => {
-    const requestId = ++draftRequestRef.current;
-    const message = input.trim();
-    if (!draftEndpoint || message === "") {
-      lastDraftKeyRef.current = null;
-      if (!emptyDraftNotifiedRef.current) {
-        emptyDraftNotifiedRef.current = true;
-        onDraft?.(null);
-      }
-      return;
-    }
-    emptyDraftNotifiedRef.current = false;
-    const draftKey = `${message}:${JSON.stringify(draftBody ?? {})}`;
-    if (lastDraftKeyRef.current === draftKey) return;
-    lastDraftKeyRef.current = draftKey;
-
-    const timer = window.setTimeout(() => {
-      void apiPost<{ action?: AccountantExpenseAction }>(
-        draftEndpoint,
-        { ...draftBody, message },
-        token,
-      )
-        .then((data) => {
-          if (!cancelledRef.current && requestId === draftRequestRef.current) {
-            onDraft?.(data.action ?? null);
-          }
-        })
-        .catch(() => {
-          if (!cancelledRef.current && requestId === draftRequestRef.current) {
-            onDraft?.(null);
-          }
-        });
-    }, 450);
-
-    return () => window.clearTimeout(timer);
-  }, [draftBody, draftEndpoint, input, onDraft, token]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  /** Envía el texto al backend y agrega la respuesta real, o marca el mensaje como fallido. */
-  async function send(text: string, userMessageId: string) {
-    setBusy(true);
-    try {
-      const data = await apiPost<{
-        response: string;
-        view?: ChatView | null;
-        action?: AccountantExpenseAction;
-      }>(endpoint, { ...extraBody, message: text }, token);
-      if (cancelledRef.current) return;
-      onView?.(data.view ?? null);
-      onAction?.(data.action ?? null);
-      const assistantMessageId = crypto.randomUUID();
-      if (data.view) setActiveViewMessageId(assistantMessageId);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: assistantMessageId,
-          role: "assistant",
-          text: data.response,
-          ...(data.view ? { view: data.view } : {}),
-        },
-      ]);
-    } catch {
-      if (cancelledRef.current) return;
-      setMessages((prev) =>
-        prev.map((m) => (m.id === userMessageId ? { ...m, failed: true } : m)),
-      );
-    } finally {
-      if (!cancelledRef.current) setBusy(false);
-    }
-  }
-
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = input.trim();
-    if (!text || busy) return;
-    const id = crypto.randomUUID();
-    setInput("");
-    setMessages((prev) => [...prev, { id, role: "user", text }]);
-    void send(text, id);
-  }
-
-  function retry(message: ChatMessage) {
-    if (busy) return;
-    setMessages((prev) =>
-      prev.map((m) => (m.id === message.id ? { ...m, failed: false } : m)),
-    );
-    void send(message.text, message.id);
-  }
-
-  function selectView(message: ChatMessage): void {
-    if (!message.view) return;
-    onView?.(message.view);
-    setActiveViewMessageId(message.id);
-    messageRefs.current.get(message.id)?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }
 
   if (collapsed) {
     return (

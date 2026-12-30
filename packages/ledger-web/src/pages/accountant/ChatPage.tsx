@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { apiPost } from "../../api";
 import {
   AccountantApprovedPanel,
@@ -6,22 +6,16 @@ import {
   AccountantClientPanel,
   AccountantDraftControls,
   AccountantExpenseCapture,
-  AccountantOverviewPanel,
+  AccountantOverviewHeader,
   AccountantPendingPanel,
   AccountantStatementPanel,
   ChatPanel,
   ViewPanel,
 } from "@/components";
 import type { AccountantDraftPatch } from "@/components";
-import type {
-  AccountantClientOverview,
-  AccountantExpenseAction,
-  AccountantOverview,
-  Category,
-  ChatView,
-  ClientRow,
-  ClientsData,
-} from "@/types";
+import { useAccountantWorkspace } from "../../hooks/useAccountantWorkspace";
+import { useAccountantOverview } from "../../hooks/useAccountantOverview";
+import type { AccountantExpenseAction, Category, ClientsData } from "@/types";
 
 function sameExpenseAction(
   left: AccountantExpenseAction | null,
@@ -118,64 +112,41 @@ function applyDraftPatch(
 
 /** Workspace del contador: clientes, resumen, resultados estructurados y chat. */
 export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
-  const [view, setView] = useState<ChatView | null>(null);
-  const [showPendingExpenses, setShowPendingExpenses] = useState(false);
-  const [showStatement, setShowStatement] = useState(false);
-  const [showApprovedExpenses, setShowApprovedExpenses] = useState(false);
-  const [pendingWithoutSupport, setPendingWithoutSupport] = useState(false);
-  const [hasChatOutput, setHasChatOutput] = useState(false);
-  const [action, setAction] = useState<AccountantExpenseAction | null>(null);
-  const [assistantNotice, setAssistantNotice] = useState<string | null>(null);
-  const [clearInputSignal, setClearInputSignal] = useState(0);
-  const [clients, setClients] = useState<ClientRow[]>([]);
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [clientsPanelCollapsed, setClientsPanelCollapsed] = useState(false);
-  const [chatPanelCollapsed, setChatPanelCollapsed] = useState(false);
-  const [overview, setOverview] = useState<AccountantOverview | null>(null);
-  const [clientOverview, setClientOverview] =
-    useState<AccountantClientOverview | null>(null);
-  const [draftCategories, setDraftCategories] = useState<Category[]>([]);
-  const draftOverridesRef = useRef<AccountantDraftPatch | null>(null);
-  const draftBody = useMemo(
-    () => ({
-      categories: draftCategories.map(({ id, nombre }) => ({ id, nombre })),
-    }),
-    [draftCategories],
-  );
-
-  const loadOverview = useCallback(async () => {
-    try {
-      const data = await apiPost<{ overview: AccountantOverview }>(
-        "accountant/overview",
-        {},
-        token,
-      );
-      setOverview(data.overview);
-    } catch {
-      setOverview(null);
-    }
-  }, [token]);
-
-  const loadClientOverview = useCallback(
-    async (tenantId: string | null) => {
-      if (!tenantId) {
-        setClientOverview(null);
-        return;
-      }
-      try {
-        const data = await apiPost<{ overview: AccountantClientOverview }>(
-          "accountant/client-overview",
-          { tenant_id: tenantId },
-          token,
-        );
-        setClientOverview(data.overview);
-      } catch {
-        setClientOverview(null);
-      }
-    },
-    [token],
-  );
-
+  const {
+    centerPanel,
+    view,
+    setView,
+    setShowPendingExpenses,
+    setShowStatement,
+    setShowApprovedExpenses,
+    pendingWithoutSupport,
+    setPendingWithoutSupport,
+    setHasChatOutput,
+    action,
+    setAction,
+    assistantNotice,
+    setAssistantNotice,
+    clearInputSignal,
+    setClearInputSignal,
+    clients,
+    setClients,
+    selectedClientId,
+    setSelectedClientId,
+    clientsPanelCollapsed,
+    setClientsPanelCollapsed,
+    chatPanelCollapsed,
+    setChatPanelCollapsed,
+    setDraftCategories,
+    draftOverridesRef,
+    draftBody,
+  } = useAccountantWorkspace();
+  const {
+    overview,
+    clientOverview,
+    setClientOverview,
+    loadOverview,
+    loadClientOverview,
+  } = useAccountantOverview(token);
   const handleSelectClient = useCallback((tenantId: string) => {
     setSelectedClientId(tenantId);
     setClientsPanelCollapsed(true);
@@ -288,101 +259,58 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
   useEffect(() => {
     void loadClientOverview(selectedClientId);
   }, [loadClientOverview, selectedClientId]);
-
-  const centerContent = showApprovedExpenses ? (
-    <AccountantApprovedPanel
-      token={token}
-      tenantId={selectedClientId}
-      onBack={() => {
-        setShowApprovedExpenses(false);
-        setHasChatOutput(false);
-      }}
-    />
-  ) : showStatement && selectedClientId ? (
-    <AccountantStatementPanel
-      token={token}
-      tenantId={selectedClientId}
-      onBack={() => {
-        setShowStatement(false);
-        setHasChatOutput(false);
-      }}
-    />
-  ) : showPendingExpenses ? (
-    <AccountantPendingPanel
-      token={token}
-      tenantId={selectedClientId}
-      withoutSupportOnly={pendingWithoutSupport}
-      onBack={() => {
-        setShowPendingExpenses(false);
-        setShowStatement(false);
-        setPendingWithoutSupport(false);
-        setHasChatOutput(false);
-      }}
-      onChanged={() => {
-        void loadOverview();
-        void loadClientOverview(selectedClientId);
-      }}
-    />
-  ) : view ? (
-    <ViewPanel view={view} />
-  ) : action && clients.length > 0 ? (
-    <AccountantExpenseCapture
-      key={`${action.status}:${action.suggested_client?.tenant_id ?? ""}`}
-      token={token}
-      action={action}
-      clients={clients}
-      onCategoriesLoaded={handleCategoriesLoaded}
-      onCreated={(message) => {
-        draftOverridesRef.current = null;
-        setAction(null);
-        setHasChatOutput(false);
-        setAssistantNotice(message);
-        setClearInputSignal((value) => value + 1);
-        void loadOverview();
-        void loadClientOverview(selectedClientId);
-      }}
-    />
-  ) : hasChatOutput ? (
-    <div className="min-h-[16rem] rounded-lg border border-dashed border-hairline-strong" />
-  ) : (
-    <AccountantOverviewPanel
-      overview={overview}
-      clientOverview={clientOverview}
-      onPendingClick={() => {
-        setPendingWithoutSupport(false);
-        setShowStatement(false);
-        setShowApprovedExpenses(false);
-        setShowPendingExpenses(true);
-        setView(null);
-        setHasChatOutput(true);
-        setAction(null);
-        setClientOverview(null);
-      }}
-      onWithoutSupportClick={() => {
-        setPendingWithoutSupport(true);
-        setShowStatement(false);
-        setShowApprovedExpenses(false);
-        setShowPendingExpenses(true);
-        setView(null);
-        setHasChatOutput(true);
-        setAction(null);
-        setClientOverview(null);
-      }}
-      onApprovedClick={() => {
-        setShowApprovedExpenses(true);
-        setShowStatement(false);
-        setShowPendingExpenses(false);
-        setView(null);
-        setHasChatOutput(true);
-        setAction(null);
-        setClientOverview(null);
-      }}
-    />
-  );
+  const centerContent =
+    centerPanel === "approved" ? (
+      <AccountantApprovedPanel
+        token={token}
+        tenantId={selectedClientId}
+        onBack={() => setShowApprovedExpenses(false)}
+      />
+    ) : centerPanel === "statement" && selectedClientId ? (
+      <AccountantStatementPanel
+        token={token}
+        tenantId={selectedClientId}
+        onBack={() => setShowStatement(false)}
+      />
+    ) : centerPanel === "pending" ? (
+      <AccountantPendingPanel
+        token={token}
+        tenantId={selectedClientId}
+        withoutSupportOnly={pendingWithoutSupport}
+        onBack={() => {
+          setShowPendingExpenses(false);
+          setPendingWithoutSupport(false);
+        }}
+        onChanged={() => {
+          void loadOverview();
+          void loadClientOverview(selectedClientId);
+        }}
+      />
+    ) : centerPanel === "chat-result" && view ? (
+      <ViewPanel view={view} />
+    ) : centerPanel === "expense-capture" && action && clients.length > 0 ? (
+      <AccountantExpenseCapture
+        key={`${action.status}:${action.suggested_client?.tenant_id ?? ""}`}
+        token={token}
+        action={action}
+        clients={clients}
+        onCategoriesLoaded={handleCategoriesLoaded}
+        onCreated={(message) => {
+          draftOverridesRef.current = null;
+          setAction(null);
+          setHasChatOutput(false);
+          setAssistantNotice(message);
+          setClearInputSignal((value) => value + 1);
+          void loadOverview();
+          void loadClientOverview(selectedClientId);
+        }}
+      />
+    ) : (
+      <div className="min-h-[12rem] rounded-lg border border-dashed border-hairline-strong" />
+    );
 
   return (
     <div id="main-page-accountant" className="flex flex-col gap-6">
-      {/* <h2 className="font-serif text-3xl">{t("nav.chat")}</h2> */}
       <div
         className={`grid min-h-0 gap-6 lg:h-[calc(100vh-12rem)] ${
           clientsPanelCollapsed && chatPanelCollapsed
@@ -414,43 +342,60 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
           id={`accountant-panel-info-${selectedClientId ?? "general"}`}
           className="min-h-0 min-w-0 overflow-auto flex flex-col  "
         >
-          {selectedClientId && clientOverview && (
-            <div className="sticky top-0 z-30 bg-canvas ">
+          {selectedClientId && clientOverview ? (
+            <div className="sticky top-0 z-30 bg-canvas">
               <AccountantClientContext
                 overview={clientOverview}
                 onPendingClick={() => {
-                  setPendingWithoutSupport(false);
                   setShowStatement(false);
                   setShowApprovedExpenses(false);
                   setShowPendingExpenses(true);
-                  setHasChatOutput(true);
+                  setView(null);
+                  setAction(null);
+                }}
+                onWithoutSupportClick={() => {
+                  setShowStatement(false);
+                  setShowApprovedExpenses(false);
+                  setShowPendingExpenses(true);
+                  setView(null);
+                  setAction(null);
+                }}
+                onApprovedClick={() => {
+                  setShowStatement(false);
+                  setShowPendingExpenses(false);
+                  setShowApprovedExpenses(true);
+                  setView(null);
+                  setAction(null);
+                }}
+                onStatementClick={() => {
+                  setShowApprovedExpenses(false);
+                  setShowPendingExpenses(false);
+                  setShowStatement(true);
+                  setView(null);
+                  setAction(null);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="sticky top-0 z-30 bg-canvas">
+              <AccountantOverviewHeader
+                overview={overview}
+                onPendingClick={() => {
+                  setPendingWithoutSupport(false);
+                  setShowPendingExpenses(true);
                   setView(null);
                   setAction(null);
                 }}
                 onWithoutSupportClick={() => {
                   setPendingWithoutSupport(true);
-                  setShowStatement(false);
-                  setShowApprovedExpenses(false);
                   setShowPendingExpenses(true);
-                  setHasChatOutput(true);
                   setView(null);
                   setAction(null);
                 }}
                 onApprovedClick={() => {
                   setShowApprovedExpenses(true);
-                  setShowStatement(false);
-                  setShowPendingExpenses(false);
-                  setHasChatOutput(true);
                   setView(null);
                   setAction(null);
-                }}
-                onStatementClick={() => {
-                  setShowStatement(true);
-                  setShowApprovedExpenses(false);
-                  setShowPendingExpenses(false);
-                  setView(null);
-                  setAction(null);
-                  setHasChatOutput(true);
                 }}
               />
             </div>

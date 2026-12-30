@@ -1,3 +1,9 @@
 export type PeriodKind = "month" | "quarter";
 
-export type ToneOption = "neutral" | "success" | "warning" | "danger" | "none";
+export type ToneOption =
+  | "neutral"
+  | "success"
+  | "warning"
+  | "danger"
+  | "primary"
+  | "none";

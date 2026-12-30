@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { apiPost } from "../api";
+import { useStatement } from "../hooks/useStatement";
+import { useTenantIdentity } from "../hooks/useTenantIdentity";
 import { eur } from "@/shared";
-import type { StatementData } from "../pages/StatementPage";
 import Stat from "@/shared/components/stat";
 
 export function ClientWorkspaceHeader({
@@ -19,37 +18,8 @@ export function ClientWorkspaceHeader({
   onToggleExpenseForm: () => void;
 }>) {
   const { t } = useTranslation();
-  const [identity, setIdentity] = useState<{
-    tenant_id: string;
-    display_name?: string;
-  } | null>(null);
-  const [statement, setStatement] = useState<StatementData | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const [me, current] = await Promise.all([
-        apiPost<{ tenant_id: string; display_name?: string }>(
-          "tenant/auth/me",
-          {},
-          token,
-        ),
-        apiPost<{ statement: StatementData }>(
-          "ledger/statement",
-          { periodo: new Date().toISOString().slice(0, 7) },
-          token,
-        ),
-      ]);
-      setIdentity(me);
-      setStatement(current.statement);
-    } catch {
-      setIdentity(null);
-      setStatement(null);
-    }
-  }, [token]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { identity } = useTenantIdentity(token);
+  const { statement } = useStatement({ role: "client", token });
 
   const displayName =
     identity?.display_name || identity?.tenant_id || "Cliente";
