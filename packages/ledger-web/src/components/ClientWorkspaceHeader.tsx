@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { apiPost } from "../api";
 import { useStatement } from "../hooks/useStatement";
+import { useTenantIdentity } from "../hooks/useTenantIdentity";
 import { eur } from "@/shared";
 import Stat from "@/shared/components/stat";
 
@@ -19,29 +18,8 @@ export function ClientWorkspaceHeader({
   onToggleExpenseForm: () => void;
 }>) {
   const { t } = useTranslation();
-  const [identity, setIdentity] = useState<{
-    tenant_id: string;
-    display_name?: string;
-  } | null>(null);
+  const { identity } = useTenantIdentity(token);
   const { statement } = useStatement({ role: "client", token });
-
-  useEffect(() => {
-    let cancelled = false;
-    void apiPost<{ tenant_id: string; display_name?: string }>(
-      "tenant/auth/me",
-      {},
-      token,
-    )
-      .then((me) => {
-        if (!cancelled) setIdentity(me);
-      })
-      .catch(() => {
-        if (!cancelled) setIdentity(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [token]);
 
   const displayName =
     identity?.display_name || identity?.tenant_id || "Cliente";
