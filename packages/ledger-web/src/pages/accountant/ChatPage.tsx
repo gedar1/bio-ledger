@@ -311,7 +311,6 @@ export const AccountantChatPage = ({ token }: Readonly<{ token: string }>) => {
 
   return (
     <div id="main-page-accountant" className="flex flex-col gap-6">
-      {/* <h2 className="font-serif text-3xl">{t("nav.chat")}</h2> */}
       <div
         className={`grid min-h-0 gap-6 lg:h-[calc(100vh-12rem)] ${
           clientsPanelCollapsed && chatPanelCollapsed
